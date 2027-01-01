@@ -43,8 +43,19 @@ test('the page says when to be at the clinic, and when the turn is', () => {
   const now = Date.parse('2027-01-02T08:00:00Z')
   const long = line({ now: '2027-01-02T08:00:00Z', waiting: Array.from({ length: 11 }, (_, i) => ({ number: i + 3, here: true })) })
   assert.equal(about(turnAt(long, 13, now), 'Africa/Lagos').toLowerCase(), '10:20 am') // 10 people: 80 minutes
-  assert.equal(about(beThereAt(long, 13, now), 'Africa/Lagos').toLowerCase(), '9:50 am')
-  assert.equal(beThereAt(long, 13, now) - leaveAt(long, 13, 30, now), 30 * 60_000)
+  assert.equal(about(beThereAt(long, 13, 0, now), 'Africa/Lagos').toLowerCase(), '9:55 am')
+  assert.equal(beThereAt(long, 13, 30, now) - leaveAt(long, 13, 30, now), 30 * 60_000)
+})
+
+test('nobody is told to be at the clinic hours too early, also in a very long line', () => {
+  // Half an hour is normal. A longer wait needs more spare time, because some people may not come.
+  for (const people of [5, 10, 20, 40, 60]) {
+    const long = line({ now: '2027-01-02T08:00:00Z', waiting: Array.from({ length: people + 1 }, (_, i) => ({ number: i + 3, here: true })) })
+    for (const trip of [0, 30, 60]) {
+      const early = (turnAt(long, people + 3, 0) - beThereAt(long, people + 3, trip, 0)) / 60_000
+      if (leaveAt(long, people + 3, trip, 0) > 0) assert.ok(early >= 10 && early <= 35 + people * 8 * 0.15, `${people} people, trip ${trip}: ${early} minutes early`)
+    }
+  }
 })
 
 test('a break counts in full', () => {

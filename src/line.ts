@@ -73,16 +73,19 @@ export const turnAt = (line: Line, number: number, now: number): number => now +
 
 /**
  * When to leave home, in milliseconds. Some people before you may not come, and then the line is faster.
- * So we count only three quarters of the wait and add 10 spare minutes. A break of the clinic counts in full.
+ * So you go when three quarters of the wait are only as long as your trip and 10 spare minutes.
+ * When that is still far away, nobody should sit at the clinic for hours: then we say a time nearer to the turn.
+ * A break of the clinic counts in full.
  */
 export function leaveAt(line: Line, number: number, trip: number, now: number): number {
   const still = standstill(line)
   const wait = waitFor(line, before(line, number)) - still
-  return now + (still + wait * 0.75 - trip - 10) * 60_000
+  const spare = wait * 0.75 - trip - 10
+  return now + (still + (spare > 0 ? (spare / 0.75) * 0.85 : spare)) * 60_000
 }
 
 /** When to be at the clinic. */
-export const beThereAt = (line: Line, number: number, now: number): number => leaveAt(line, number, 0, now)
+export const beThereAt = (line: Line, number: number, trip: number, now: number): number => leaveAt(line, number, trip, now) + trip * 60_000
 
 /** The public line is newer than what the phone remembers about its own number, so it wins. */
 export function statusNow(line: Line, ticket: Ticket): Ticket['status'] {

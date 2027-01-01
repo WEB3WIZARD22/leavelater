@@ -194,7 +194,7 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
   const now = Date.parse(line.now)
   const on = goesOn(line)
   const turn = `Your turn is at about ${about(turnAt(line, ticket.number, now), line.timezone)}`
-  const be = beThereAt(line, ticket.number, now)
+  const be = beThereAt(line, ticket.number, trip, now)
   const waiting = status === 'home' || status === 'here'
   const move = line.record.find((r) => r.number === ticket.number && (r.kind === 'back' || r.kind === 'forward' || r.kind === 'missed'))
   const [title, text] = {
