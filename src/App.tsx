@@ -12,9 +12,8 @@ export function App() {
   const path = location.pathname.replace(/\/$/, '')
   const clinic = /^\/c\/([0-9a-z]+)$/i.exec(path)?.[1]
   if (clinic) return <Patient code={clinic.toLowerCase()} />
-  if (path === '/staff' || path === '/staff/poster') {
-    return <Suspense fallback={<Message title="Opening…" />}><Staff poster={path.endsWith('poster')} /></Suspense>
-  }
+  const staff = /^\/staff(?:\/(poster|password))?$/.exec(path)
+  if (staff) return <Suspense fallback={<Message title="Opening…" />}><Staff page={staff[1] ?? 'desk'} /></Suspense>
   if (path === '/demo') return <Suspense fallback={<Message title="Opening…" />}><Demo /></Suspense>
   if (path === '') return <Home />
   return <Message title="This page does not exist"><a className="button" href="/">Go to the front page</a></Message>

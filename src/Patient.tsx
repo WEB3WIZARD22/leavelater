@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   before, clock, hereBefore, howLong, leaveAt, people, problem, sentence, statusNow, type Line, type Ticket, waitFor,
 } from './line'
+import { areOn, canAsk, news, send, turnOn } from './messages'
 import { recall, remember } from './phone'
 import { reasonOf, useLine } from './useLine'
 
@@ -25,6 +26,15 @@ export function Patient({ code }: { code: string }) {
   }
 
   const status = line?.day && ticket ? statusNow(line, ticket) : null
+
+  // One message for each new thing to do: leave home, you are next, it's your turn.
+  const told = useRef<string | null>(null)
+  useEffect(() => {
+    if (!line?.day || !ticket) return
+    const now = news(line, ticket, Number(recall('trip')) || 0)
+    if (now && told.current !== null && told.current !== now.key) void send(now)
+    told.current = now?.key ?? ''
+  }, [line, ticket])
 
   // The page may already be open when the poster is scanned.
   useEffect(() => {
@@ -51,8 +61,12 @@ export function Patient({ code }: { code: string }) {
       : <Message title="Opening the line…" />
   }
 
-  return <PatientView line={line} ticket={ticket} busy={busy} trouble={trouble} gate={gate}
-    oldSince={offline ? at : 0} onTake={() => void act('take_number')} onGiveBack={() => void act('give_back')} />
+  return (
+    <PatientView line={line} ticket={ticket} busy={busy} trouble={trouble} gate={gate}
+    oldSince={offline ? at : 0} onTake={() => void act('take_number')} onGiveBack={() => void act('give_back')}>
+      {(status === 'home' || status === 'here') && <Messages />}
+    </PatientView>
+  )
 }
 
 type View = {
@@ -98,6 +112,15 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
       )}
     </div>
   )
+}
+
+function Messages() {
+  const [on, setOn] = useState(areOn)
+  const [refused, setRefused] = useState(false)
+  if (on) return <p className="small">Messages are on. They work only while this page stays open, so please look at it too.</p>
+  if (refused) return <p className="small">This browser doesn’t allow messages. Please keep this page open and look at it.</p>
+  if (!canAsk()) return null
+  return <button className="second" onClick={() => void turnOn().then((yes) => { setOn(yes); setRefused(!yes) })}>Send me a message when it’s time</button>
 }
 
 const trips = [10, 20, 30, 45, 60, 90, 120]

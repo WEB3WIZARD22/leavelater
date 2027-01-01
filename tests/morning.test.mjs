@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { hereBefore, leaveAt, minutesEach, statusNow } from '../src/line.ts'
+import { news } from '../src/messages.ts'
 import { arrive, asLine, asTicket, newMorning, pass, takeNumber } from '../src/morning.ts'
 
 const until = (m, good) => { for (let i = 0; i < 300 && !good(m); i++) m = pass(m); assert.ok(good(m), `minute ${m.minute}`); return m }
@@ -45,6 +46,16 @@ test('the time to leave stays calm: it never goes back by more than a few minute
     latest = Math.max(latest, shown)
     m = pass(m)
   }
+})
+
+test('messages: one for each new thing to do', () => {
+  const at = (more) => ({ clinic: 'Test', now: '2027-01-04T08:00:00Z', calledAt: null, ...line(more) })
+  const mine = (number) => ({ number, status: 'home', missed: 0 })
+  assert.equal(news(at(), mine(12), 30), null)
+  assert.equal(news(at(), mine(12), 60).key, 'leave')
+  assert.equal(news(at(), mine(12), 0), null, 'no trip, no message')
+  assert.equal(news(at(), mine(2), 30).key, 'next')
+  assert.equal(news(at({ inside: 2, waiting: [] }), mine(2), 30).title, 'It’s your turn. Please go in.')
 })
 
 test('the real speed of today counts, but a strange day cannot make it nonsense', () => {

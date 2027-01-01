@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { call, CallError } from './call'
-import { nextLook, type Line, type Ticket } from './line'
+import { nextLook, statusNow, type Line, type Ticket } from './line'
+import { areOn } from './messages'
 import { phoneCode, recall, remember } from './phone'
 
 export const backend = { url: __BACKEND_URL__, key: __BACKEND_KEY__ }
@@ -54,7 +55,10 @@ export function useLine(code: string) {
     let stopped = false
     const round = async () => {
       clearTimeout(timer)
-      if (document.hidden) return
+      // Behind another app, it only looks when the person asked for messages and still has something to wait for.
+      const { line, ticket } = latest.current ?? {}
+      const waiting = line?.day && ticket && ['home', 'here'].includes(statusNow(line, ticket))
+      if (document.hidden && !(areOn() && waiting)) return
       await look()
       if (stopped) return
       const wait = nextLook(latest.current?.line ?? null, latest.current?.ticket ?? null)

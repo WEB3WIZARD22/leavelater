@@ -55,6 +55,14 @@ async function signIn(path, body, token) {
     sessions.set(fresh, { id, email: body.email })
     return [200, session(fresh), `session=${fresh}; Path=/; HttpOnly; SameSite=Lax`]
   }
+  if (path === '/auth/request-password-reset') {
+    console.log(`The email would have this link: ${body.redirectTo}?token=test-${Buffer.from(body.email).toString('hex')}`)
+    return [200, { status: true }]
+  }
+  if (path === '/auth/reset-password') {
+    const known = accounts.has(Buffer.from(String(body.token).replace('test-', ''), 'hex').toString())
+    return known ? [200, { status: true }] : [400, { code: 'INVALID_TOKEN', message: 'old' }]
+  }
   if (path === '/auth/sign-out') { sessions.delete(token); return [200, { success: true }, 'session=; Path=/; Max-Age=0'] }
   if (path === '/auth/get-session') return [200, sessions.has(token) ? session(token) : null]
   if (path === '/auth/token') return sessions.has(token) ? [200, { token: jwt(sessions.get(token).id) }] : [401, { code: 'UNAUTHORIZED' }]

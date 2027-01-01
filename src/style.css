@@ -144,3 +144,8 @@ select { min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); 
   .home section > * { max-width: 62rem; }
   .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; }
 }
+
+.field { display: grid; gap: .375rem; width: 100%; }
+.secret { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.secret input { border-right: 0; border-radius: .375rem 0 0 .375rem; }
+.secret button { min-width: 4.75rem; border: 2px solid var(--ink); border-radius: 0 .375rem .375rem 0; background: #fff; color: var(--ink); }

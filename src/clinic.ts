@@ -39,6 +39,19 @@ export async function enter(email: string, password: string, fresh: boolean): Pr
   return words[String(error.code)] ?? (error.status ? 'It didn’t work. Please try again in a minute.' : 'No internet. Please try again.')
 }
 
+/** Sends the link for a new password. We never say if an email has an account, because that is private. */
+export async function forgot(email: string): Promise<string | null> {
+  const { error } = await sdk().auth.requestPasswordReset({ email, redirectTo: `${location.origin}/staff/password` })
+  if (!error) return null
+  return error.status ? 'It didn’t work. Please try again in a minute.' : 'No internet. Please try again.'
+}
+
+export async function newPassword(token: string, password: string): Promise<string | null> {
+  const { error } = await sdk().auth.resetPassword({ token, newPassword: password })
+  if (!error) return null
+  return error.status ? 'This link is too old or was used already. Ask for a new one.' : 'No internet. Please try again.'
+}
+
 export const links = (clinic: Clinic) => ({
   line: `${location.origin}/c/${clinic.code}`,
   gate: `${location.origin}/c/${clinic.code}#gate-${clinic.gateCode}`,

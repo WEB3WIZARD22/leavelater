@@ -4,13 +4,13 @@ import { call } from './call'
 import { people, problem, type Line } from './line'
 import { Message, TheRecord } from './Patient'
 import { Poster } from './Poster'
-import { ask, enter, links, sdk, signedIn, type Clinic } from './clinic'
+import { ask, enter, forgot, links, newPassword, sdk, signedIn, type Clinic } from './clinic'
 import { backend, reasonOf } from './useLine'
 
 type Where = 'checking' | 'offline' | 'out' | 'no-clinic' | 'in'
 
 /** The page for the clinic: sign in once, open the line in the morning, press Next all day. */
-export default function Staff({ poster }: { poster: boolean }) {
+export default function Staff({ page }: { page: string }) {
   const [where, setWhere] = useState<Where>('checking')
   const [clinic, setClinic] = useState<Clinic | null>(null)
 
@@ -25,30 +25,103 @@ export default function Staff({ poster }: { poster: boolean }) {
   }, [])
   useEffect(() => { void start() }, [start])
 
+  if (page === 'password') return <NewPassword />
   if (where === 'checking') return <Message title="Opening…" />
   if (where === 'offline') return <Message title="No internet"><button onClick={() => void start()}>Try again</button></Message>
   if (where === 'out') return <SignIn onDone={start} />
   if (where === 'no-clinic' || !clinic) return <NameClinic onDone={start} />
-  return poster ? <Poster clinic={clinic} /> : <Desk clinic={clinic} onLeave={start} />
+  return page === 'poster' ? <Poster clinic={clinic} /> : <Desk clinic={clinic} onLeave={start} />
 }
 
 function SignIn({ onDone }: { onDone: () => void }) {
   const [fresh, setFresh] = useState(false)
+  const [lost, setLost] = useState(false)
   const { busy, trouble, submit } = useForm(async (form) => {
     const wrong = await enter(String(form.get('email')), String(form.get('password')), fresh)
     if (wrong) return wrong
     onDone()
   })
+  if (lost) return <Forgot onBack={() => setLost(false)} />
   return (
     <Sheet title={fresh ? 'Open a line for your clinic' : 'Sign in to your clinic'}>
       <form onSubmit={submit}>
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-        <label>Password<input name="password" type="password" minLength={8} autoComplete={fresh ? 'new-password' : 'current-password'} required /></label>
-        {fresh && <p className="small">At least 8 characters. Write it down somewhere safe.</p>}
+        <Password name="password" fresh={fresh} />
         <Trouble text={trouble} />
         <button disabled={busy}>{busy ? 'One moment…' : fresh ? 'Make my free account' : 'Sign in'}</button>
       </form>
+      {!fresh && <button className="plain" onClick={() => setLost(true)}>I forgot my password</button>}
       <button className="plain" onClick={() => setFresh(!fresh)}>{fresh ? 'I already have an account' : 'My clinic is new here'}</button>
+    </Sheet>
+  )
+}
+
+/** The person decides if the password can be seen while typing. */
+function Password({ name, fresh }: { name: string; fresh: boolean }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="field">
+      <label htmlFor={name}>{fresh ? 'New password' : 'Password'}</label>
+      <div className="secret">
+        <input id={name} name={name} type={shown ? 'text' : 'password'} minLength={8} required autoCapitalize="none" autoCorrect="off"
+          spellCheck={false} autoComplete={fresh ? 'new-password' : 'current-password'} />
+        <button type="button" aria-controls={name} aria-label={shown ? 'Hide the password' : 'Show the password'} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button>
+      </div>
+      {fresh && <p className="small">At least 8 characters. Write it down somewhere safe.</p>}
+    </div>
+  )
+}
+
+function Forgot({ onBack }: { onBack: () => void }) {
+  const [sent, setSent] = useState('')
+  const { busy, trouble, submit } = useForm(async (form) => {
+    const email = String(form.get('email'))
+    const wrong = await forgot(email)
+    if (wrong) return wrong
+    setSent(email)
+  })
+  if (sent) {
+    return (
+      <Sheet title="Look in your email">
+        <p>If {sent} has an account, we sent a link to choose a new password. It can take a minute. Please look in the spam folder too.</p>
+        <button onClick={onBack}>Back to sign in</button>
+      </Sheet>
+    )
+  }
+  return (
+    <Sheet title="Choose a new password">
+      <form onSubmit={submit}>
+        <p>Write the email of your account. We send you a link.</p>
+        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+        <Trouble text={trouble} />
+        <button disabled={busy}>{busy ? 'One moment…' : 'Send me the link'}</button>
+      </form>
+      <button className="plain" onClick={onBack}>Back to sign in</button>
+    </Sheet>
+  )
+}
+
+/** The page behind the link in the email. */
+function NewPassword() {
+  const [token] = useState(() => new URLSearchParams(location.search).get('token') ?? '')
+  const [done, setDone] = useState(false)
+  // The link works only once, and it should not stay in the address bar.
+  useEffect(() => { history.replaceState(null, '', location.pathname) }, [])
+  const { busy, trouble, submit } = useForm(async (form) => {
+    const wrong = await newPassword(token, String(form.get('fresh')))
+    if (wrong) return wrong
+    setDone(true)
+  })
+  const back = <a className="button" href="/staff">Go to sign in</a>
+  if (done) return <Sheet title="Your password is changed">{back}</Sheet>
+  if (!token) return <Sheet title="This link doesn’t work"><p>It is too old, or it was used already. Press “I forgot my password” to get a new one.</p>{back}</Sheet>
+  return (
+    <Sheet title="Choose a new password">
+      <form onSubmit={submit}>
+        <Password name="fresh" fresh />
+        <Trouble text={trouble} />
+        <button disabled={busy}>{busy ? 'One moment…' : 'Save the new password'}</button>
+      </form>
     </Sheet>
   )
 }
