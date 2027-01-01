@@ -59,7 +59,11 @@ a { color: inherit; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .5rem; width: 100%; }
 .tiles button { min-height: 4rem; padding: 0; background: var(--paper); color: var(--ink); border: 2px dashed #16231f80; font-size: 1.625rem; font-weight: 780; font-variant-numeric: tabular-nums; }
 .strip .me b { font-size: 2.5rem; }
+@media (max-height: 40rem) { .strip li { min-height: 2.75rem; padding-block: .25rem; } .strip .me { min-height: 3.25rem; } }
 .strip .inside + li { border-top: 0; }
+.joined .strip li:first-child:not(.inside) { border-top: 2px dashed #16231f55; }
+.is-desk .strip .me { min-height: 3.5rem; background: #ffe9b0; }
+.is-desk .strip .me b { font-size: 1.75rem; }
 .strip .moved { z-index: 1; }
 .strip .more { min-height: 2.75rem; }
 
@@ -201,18 +205,21 @@ dialog .ticket { background: #ffc93c; }
 .poster li { counter-increment: step; }
 .poster li::before { content: counter(step) '. '; font-weight: 750; }
 .poster .urgent { width: 100%; max-width: none; padding-top: 1.5rem; border-top: 2px solid var(--ink); font-weight: 650; text-align: center; }
-@media print { .poster nav { display: none; } body { background: #fff; } .poster article { margin: 0 auto 1rem; gap: 1.25rem; } @page { margin: 1cm; } }
+@media print { .poster nav { display: none; } body { background: #fff; } .poster { padding: 0; } .poster article { max-width: none; margin: 0; gap: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1rem solid #0b5d52; font-size: 1.375rem; break-inside: avoid; } .poster article::after { content: none; } .poster .qr { width: 13.5cm; margin-block: -.5cm; } .poster h1 { font-size: 3rem; white-space: nowrap; } .poster .urgent { padding-top: 1rem; font-size: 1.1875rem; } @page { margin: 1cm; } }
 
 /* The demo */
 .demo-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: none; padding: 0 1.25rem; background: #16231f; color: #fff; font-size: 1rem; }
 .demo-bar b { margin-right: .5rem; font-variant-numeric: tabular-nums; }
 .demo-bar i { font-style: normal; }
-@media (max-width: 22rem) { .demo-bar i { display: none; } }
-.demo-bar a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@media (max-width: 24rem) { .demo-bar i { display: none; } }
+.demo-bar a { white-space: nowrap; display: inline-flex; align-items: center; min-height: 2.75rem; }
 /* The ticket lands first. Then the words come up from below and explain it. */
-.tell { position: fixed; z-index: 3; inset: auto 0 0; display: grid; gap: 1rem; padding: 1.25rem max(1.25rem, calc((100% - 27rem) / 2)) 1.5rem; background: #16231f; color: #fff; animation: rise .35s 1.5s both cubic-bezier(.2, .8, .3, 1); }
+.tell { position: fixed; z-index: 3; inset: auto 0 0; display: grid; gap: 1rem; padding: 1.25rem max(1.25rem, calc((100% - 27rem) / 2)) 1.5rem; background: #16231f; color: #fff; animation: rise .35s 2.5s both cubic-bezier(.2, .8, .3, 1); }
+@media (max-height: 40rem) { .tell { grid-template-columns: 1fr auto; align-items: center; padding-block: .75rem; font-size: 1rem; line-height: 1.35; } }
+.page:has(+ .tell) .changes { animation: appear .3s 2.4s both; }
+@keyframes appear { from { opacity: 0; } }
 .tell button { background: #ffc93c; color: #16231f; }
-@keyframes rise { from { transform: translateY(100%); } }
+@keyframes rise { from { transform: translateY(calc(100% + 2rem)); } }
 .result { display: grid; gap: 1rem; width: 100%; padding: 1.25rem; background: var(--paper); color: var(--ink); border-radius: .375rem; }
 .big-words { font-size: 3rem; line-height: 1; font-weight: 800; letter-spacing: -.015em; }
 .big-words span { display: block; margin-top: .5rem; font-size: 1.5rem; letter-spacing: 0; }
@@ -239,7 +246,7 @@ dialog .ticket { background: #ffc93c; }
 .roll { order: -1; }
 .roll .strip li:first-child { border-top: 2px dashed #16231f33; }
 /* The record, like a rubber stamp */
-.stamp { margin-top: 1.5rem; padding: .625rem 1rem; border: 3px solid #a5330a; border-radius: .375rem; color: #a5330a; font-weight: 650; line-height: 1.35; rotate: -2deg; opacity: 0; scale: 1.25; transition: opacity .15s 1.9s, scale .25s 1.9s cubic-bezier(.3, 1.6, .5, 1); }
+.stamp { margin-top: 1.5rem; padding: .625rem 1rem; border: 3px solid #a5330a; border-radius: .375rem; color: #a5330a; font-weight: 650; line-height: 1.35; rotate: -2deg; opacity: 0; scale: 1.25; transition: opacity .15s 2.8s, scale .25s 2.8s cubic-bezier(.3, 1.6, .5, 1); }
 .stamp.on { opacity: 1; scale: 1; }
 .stamp time { display: block; font-size: 1.375rem; font-weight: 800; }
 .home h2 { font-size: 1.875rem; }
@@ -253,14 +260,16 @@ dialog .ticket { background: #ffc93c; }
 .how details { max-width: 34rem; margin-top: -1.5rem; }
 .how details ul { gap: .5rem; margin: 0; padding: .5rem 0 0 1.25rem; }
 .clinics { gap: 2.5rem; padding-block: 4rem; background: var(--counter); }
-.small-desk { display: grid; gap: .25rem; width: 100%; max-width: 24rem; justify-self: center; padding: 1.5rem; background: #16231f; color: #fff; }
+figure { display: none; margin: 0; }
+figcaption { margin-top: 1rem; font-size: 1rem; text-align: center; }
+.small-desk { display: grid; gap: .25rem; padding: 1.25rem; background: #16231f; color: #fff; border: .5rem solid #fff; border-radius: .75rem; }
 .small-desk span { font-weight: 600; }
-.small-desk strong { margin-left: -.07em; font-size: 7rem; line-height: .95; font-weight: 800; }
-.small-desk b { display: grid; place-items: center; min-height: 5rem; margin-top: 1rem; background: #ffc93c; color: #16231f; border-radius: .375rem; font-size: 2rem; font-weight: 800; }
+.small-desk strong { margin-left: -.07em; font-size: 5rem; line-height: .95; font-weight: 800; }
+.small-desk b { display: grid; place-items: center; min-height: 3.5rem; margin-top: .75rem; background: #ffc93c; color: #16231f; border-radius: .375rem; font-size: 1.5rem; font-weight: 800; }
 .home footer { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; align-items: center; justify-content: space-between; padding-block: 2rem; background: #16231f; color: #fff; font-size: 1rem; }
 .home footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 @media (min-width: 60rem) {
-  .tell { left: 50%; }
+  .tell { inset: auto calc(25vw - 13.5rem) 2rem auto; width: 27rem; padding: 1.5rem; border-radius: .5rem; }
   .hero { grid-template-columns: minmax(0, 1fr) 24rem; gap: 0 4.5rem; }
   .hero nav { grid-column: 1 / -1; min-height: 6rem; }
   .hero h1 { font-size: 4.625rem; }
@@ -278,6 +287,7 @@ dialog .ticket { background: #ffc93c; }
   .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4rem; }
   .steps li { grid-template-columns: minmax(0, 1fr); gap: .5rem; align-content: start; }
   .steps li::before { grid-row: auto; margin-bottom: .5rem; font-size: 5rem; }
+  figure { display: block; width: 18rem; justify-self: center; }
   .clinics { grid-template-columns: minmax(0, 1fr) 24rem; align-items: center; gap: 6rem; padding-block: 6rem; }
 }
 

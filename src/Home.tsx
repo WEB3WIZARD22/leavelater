@@ -78,7 +78,7 @@ export function Home() {
             <p>Share one link, print one poster, and press one button all day: Next.</p>
             <a className="button" href="/staff">Open a line for my clinic</a>
           </div>
-          <div className="small-desk" aria-hidden="true"><span>Inside now</span><strong>16</strong><b>Next: 17</b></div>
+          <figure aria-hidden="true"><div className="small-desk"><span>Inside now</span><strong>16</strong><b>Next: 17</b></div><figcaption>The clinic’s screen</figcaption></figure>
         </section>
       </main>
 

@@ -186,7 +186,7 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
         ? ['Leave home now', `${ahead === 0 ? 'You are next' : `${people(ahead)} before you, about ${wait}`}, and your trip takes ${howLong(trip)}. Scan the code at the gate when you arrive.`]
         : [`Leave home at about ${clock(new Date(Math.round(leave / 300_000) * 300_000).toISOString(), line.timezone)}`,
           `${people(ahead)} before you, about ${wait}. This time can change, so check again later.`],
-    here: [here === 0 ? 'You are next' : `${people(here)} before you`,
+    here: [here === 0 ? 'You are next' : `${people(here)} here before you`,
       `${here === 0 ? 'The clinic knows that you are here. Stay near the door.' : `About ${howLong(waitFor(line, here))}. The clinic knows that you are here.`}${
         ahead > here ? ` ${people(ahead - here)} with an earlier place ${ahead - here === 1 ? 'is' : 'are'} not here yet.` : ''}`],
     inside: ['It’s your turn', 'Please go in now.'],
@@ -232,7 +232,7 @@ export function TheRecord({ line }: { line: Line }) {
   const moved = line.record.filter((r) => moves.includes(r.kind)).slice(0, 2)
   const shown = all ? line.record : moved
   return (
-    <section>
+    <section className="changes">
       {line.moved > 0 || all ? <h2>Changes in the line</h2> : <h2 className="calm">Nobody was moved today</h2>}
       {shown.length > 0 && (
         <ul className="record">

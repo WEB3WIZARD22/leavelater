@@ -40,7 +40,8 @@ export default function Demo() {
   useEffect(() => {
     if (!soon) return
     const strip = document.querySelector('.strip')!.getBoundingClientRect()
-    if (strip.bottom > innerHeight - 260 || strip.top < 60) glide(strip.top + scrollY - Math.max(64, (innerHeight - 260 - strip.height) / 2))
+    const room = innerHeight - (innerHeight < 640 ? 200 : 320) // the words and one more ticket need their place below
+    if (strip.bottom > room || strip.top < 50) glide(strip.top + scrollY - Math.max(50, (room - strip.height) / 2))
     const timer = setTimeout(() => setMorning(pass), 1100)
     return () => clearTimeout(timer)
   }, [soon])

@@ -4,6 +4,7 @@ import { before, moveOf, type Line } from './line'
 
 export type Row = { number: number | null; text: ReactNode; look: 'inside' | 'here' | 'home' | 'me' | 'more'; note?: string; extra?: ReactNode }
 
+const JUMP = 2100 // milliseconds; the styles wait for it too
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
@@ -25,18 +26,24 @@ export function Strip({ rows, label }: { rows: Row[]; label: string }) {
       const jump = jumps(item)
       const from = was.get(item.dataset.key!) ?? (jump ? list.current!.offsetHeight : undefined)
       if (from === undefined || from === item.offsetTop) continue
-      const far = `translateY(${from - item.offsetTop}px)`
+      const far = from - item.offsetTop
       if (jump) {
         const up = '0 6px 0 #16231f4d'
+        const at = (y: number, offset: number, easing = 'ease-in-out') => ({ transform: `translateY(${y}px) scale(1.03)`, boxShadow: up, offset, easing })
+        // The ticket passes over "You" slowly. That is the moment that a paper line hides.
+        const you = items.find((other) => other.classList.contains('me') && other !== item)
+        const youWas = you && was.get(you.dataset.key!)
+        const passes = youWas !== undefined && from > youWas && item.offsetTop < youWas
         item.animate([
-          { transform: far, boxShadow: '0 0 0 #16231f00', easing: 'ease-out' },
-          { transform: `${far} scale(1.03)`, boxShadow: up, offset: 0.14, easing: 'cubic-bezier(.45, 0, .2, 1)' },
-          { transform: 'translateY(0) scale(1.03)', boxShadow: up, offset: 0.86, easing: 'ease-in' },
+          { transform: `translateY(${far}px)`, boxShadow: '0 0 0 #16231f00', easing: 'ease-out' },
+          at(far, 0.08),
+          ...(passes ? [at(youWas - item.offsetTop + you!.offsetHeight * 0.45, 0.28, 'linear'), at(youWas - item.offsetTop - you!.offsetHeight * 0.45, 0.6)] : []),
+          at(0, 0.92, 'ease-in'),
           { transform: 'none', boxShadow: '0 0 0 #16231f00' },
-        ], 1250)
-        item.querySelector('em')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 1250, fill: 'backwards' })
+        ], JUMP)
+        item.querySelector('em')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: JUMP, fill: 'backwards' })
       } else {
-        item.animate([{ transform: far }, { transform: 'none' }], { duration: somebody ? 800 : 500, delay: somebody ? 250 : 0, fill: 'backwards', easing: 'cubic-bezier(.45, 0, .2, 1)' })
+        item.animate([{ transform: `translateY(${far}px)` }, { transform: 'none' }], { duration: somebody ? 800 : 500, delay: somebody ? JUMP * 0.5 : 0, fill: 'backwards', easing: 'cubic-bezier(.45, 0, .2, 1)' })
       }
     }
   }, [rows])
