@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { call } from './call'
-import { people, problem, type Line } from './line'
+import { moveOf, problem, type Line } from './line'
 import { Message, TheRecord } from './Patient'
 import { Poster } from './Poster'
 import { ask, enter, forgot, links, newPassword, sdk, signedIn, type Clinic } from './clinic'
+import { Strip, type Row } from './Strip'
 import { backend, reasonOf } from './useLine'
 
 type Where = 'checking' | 'offline' | 'out' | 'no-clinic' | 'in'
@@ -50,8 +51,10 @@ function SignIn({ onDone }: { onDone: () => void }) {
         <Trouble text={trouble} />
         <button disabled={busy}>{busy ? 'One moment…' : fresh ? 'Make my free account' : 'Sign in'}</button>
       </form>
-      {!fresh && <button className="plain" onClick={() => setLost(true)}>I forgot my password</button>}
-      <button className="plain" onClick={() => setFresh(!fresh)}>{fresh ? 'I already have an account' : 'My clinic is new here'}</button>
+      <div className="links">
+        {!fresh && <button className="plain" onClick={() => setLost(true)}>I forgot my password</button>}
+        <button className="plain" onClick={() => setFresh(!fresh)}>{fresh ? 'I already have an account' : 'My clinic is new here'}</button>
+      </div>
     </Sheet>
   )
 }
@@ -190,62 +193,77 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   if (!line) return offline ? <Message title="No internet"><button onClick={() => void look()}>Try again</button></Message> : <Message title="Opening the line…" />
   if (!line.day) return <OpenLine clinic={clinic} busy={busy} trouble={trouble} onOpen={(body) => void press('open_line', body)} />
 
+  // In an empty line, the link and the poster matter most. So the settings start open then.
+  const quietStart = line.inside === null && line.waiting.length === 0 && line.seen === 0
+  const row = ({ number, here }: Line['waiting'][number]): Row => ({
+    number, look: here ? 'here' : 'home', text: '', note: moveOf(line, number),
+    extra: <div className="row-buttons">
+      {!here && <button className="second" disabled={busy} aria-label={`Number ${number} has arrived`} onClick={() => void press('desk_arrival', { number })}>Arrived</button>}
+      <button className="plain" disabled={busy} aria-label={`Move number ${number}`} onClick={() => setMoving(number)}>Move</button>
+    </div>,
+  })
   const here = line.waiting.filter((w) => w.here)
+  const absent = line.waiting.filter((w) => !w.here)
   return (
     <div className="page is-desk">
-      <header className="band top desk">
+      <header className="wide top desk">
         <div>
           <p className="clinic">{clinic.name}</p>
           {offline && <p className="note" role="status">No internet. This line may be old.</p>}
           <p aria-live="polite" className="now">{line.inside === null ? 'Nobody is inside' : <>Inside now <strong>{line.inside}</strong></>}</p>
-          <p>{here.length === 0 ? (line.inside === null ? 'Nobody is at the clinic yet.' : 'Nobody else is at the clinic yet.') : `${people(here.length)} waiting here. Next is number ${here[0].number}.`}</p>
         </div>
         <div className="press">
           <button className="next" disabled={busy || (here.length === 0 && line.inside === null)} onClick={() => void press('next_number', { after: line.inside })}>
-            {here.length === 0 && line.inside !== null ? 'Finished' : 'Next'}
+            {here.length > 0 ? `Next: ${here[0].number}` : line.inside !== null ? 'Finished' : 'Next'}
           </button>
           {line.inside !== null && <button className="second" disabled={busy} onClick={() => void press('not_here', { called: line.inside })}>Number {line.inside} did not come</button>}
+          {here.length === 0 && <p>{line.inside === null ? 'Nobody is at the clinic yet.' : 'Nobody else is at the clinic yet.'}</p>}
           <Trouble text={trouble} />
         </div>
       </header>
 
-      <main className="band columns">
-        <section>
-          <h2>The line</h2>
-          <button disabled={busy || line.stopped} onClick={async () => {
-            const answer = await press('desk_number')
-            if (answer && 'number' in answer) setPaper(answer.number)
-          }}>Give a number at the desk</button>
-          <p className="small">For somebody who came without a phone.</p>
-          {line.waiting.length === 0 && <p>Nobody is waiting.</p>}
-          <ul className="rows">
-            {line.waiting.map((w) => (
-              <li key={w.number}>
-                <b>{w.number}</b>
-                <span>{w.here ? 'is here' : 'not here yet'}</span>
-                {!w.here && <button className="small-button" disabled={busy} onClick={() => void press('desk_arrival', { number: w.number })}>Arrived</button>}
-                <button className="small-button" disabled={busy} onClick={() => setMoving(w.number)}>Move</button>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <main className="wide columns">
+        <div className="side">
+          <div className="give">
+            <button disabled={busy || line.stopped} onClick={async () => {
+              const answer = await press('desk_number')
+              if (answer && 'number' in answer) setPaper(answer.number)
+            }}>Give a number at the desk</button>
+            <p className="small">For somebody who came without a phone.</p>
+          </div>
+          <section>
+            <h2>At the clinic ({here.length})</h2>
+            {here.length === 0 ? <p>Nobody is waiting here.</p> : <Strip rows={here.map(row)} label="People at the clinic" />}
+          </section>
+          {absent.length > 0 && (
+            <section>
+              <h2>Not here yet ({absent.length})</h2>
+              <Strip rows={absent.map(row)} label="People who are not here yet" />
+            </section>
+          )}
+        </div>
 
         <div className="side">
-          <Share clinic={clinic} />
-          <section>
-            <h2>Numbers</h2>
-            <p>{line.stopped ? 'You have stopped giving numbers.' : line.full ? 'All numbers for phones are gone.' : `The list has ${line.size} numbers.`}</p>
-            {!line.keptOpen && (
-              <Careful ask="Numbers 3, 6, 9 and so on are kept for people who come in person. Open the rest to everybody? You can’t undo this today."
-                yes="Yes, open them" busy={busy} onYes={() => void press('open_kept_numbers')}>Open the kept numbers to everybody</Careful>
-            )}
-            <button className="plain" disabled={busy} onClick={() => void press('stop_numbers', { stop: !line.stopped })}>
-              {line.stopped ? 'Give new numbers again' : 'Stop giving new numbers'}
-            </button>
-            <button className="plain" disabled={busy} onClick={() => setMoving(0)}>Bring back a number that was closed by mistake</button>
-          </section>
           <TheRecord line={line} />
-          <button className="plain" onClick={async () => { await sdk().auth.signOut(); onLeave() }}>Sign out</button>
+          <details open={quietStart}>
+            <summary>Clinic settings</summary>
+            <div className="opened">
+              <Share clinic={clinic} />
+              <section>
+                <h2>Numbers</h2>
+                <p>{line.stopped ? 'You have stopped giving numbers.' : line.full ? 'All numbers for phones are gone.' : `The list has ${line.size} numbers today.`}</p>
+                <button className="plain" disabled={busy} onClick={() => void press('stop_numbers', { stop: !line.stopped })}>
+                  {line.stopped ? 'Give new numbers again' : 'Stop giving new numbers'}
+                </button>
+                {!line.keptOpen && (
+                  <Careful ask="Numbers 3, 6, 9 and so on are kept for people who come in person. Open the rest to everybody? You can’t undo this today."
+                    yes="Yes, open them" busy={busy} onYes={() => void press('open_kept_numbers')}>Open the numbers that are kept for people without a phone</Careful>
+                )}
+                <button className="plain" disabled={busy} onClick={() => setMoving(0)}>Bring back a number that was closed by mistake</button>
+              </section>
+              <button className="plain" onClick={async () => { await sdk().auth.signOut(); onLeave() }}>Sign out</button>
+            </div>
+          </details>
         </div>
       </main>
 
@@ -339,9 +357,9 @@ function Box({ children, onClose }: { children: ReactNode; onClose: () => void }
 
 function Sheet({ title, above, children }: { title: string; above?: string; children: ReactNode }) {
   return (
-    <div className="page is-new">
-      <header className="band top">{above && <p className="clinic">{above}</p>}<h1>{title}</h1></header>
-      <main className="band"><section className="sheet">{children}</section></main>
+    <div className="page is-new sheet-page">
+      <a className="text-link" href="/"><b>LeaveLater</b></a>
+      <main className="sheet">{above && <p className="clinic">{above}</p>}<h1>{title}</h1>{children}</main>
     </div>
   )
 }

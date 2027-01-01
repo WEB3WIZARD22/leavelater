@@ -83,7 +83,7 @@ export function pass(before: Morning): Morning {
     m = write({ ...m, inside: null, missed: [8], waiting: [...m.waiting, { ...eight, place }] }, 'back', 8, 'missed')
     return callNext(m)
   }
-  if (m.minute >= 62 && !m.happened.includes('urgent')) {
+  if (m.minute >= 12 && !m.happened.includes('urgent')) {
     m = write({ ...m, happened: [...m.happened, 'urgent'],
       waiting: m.waiting.map((p) => (p.number === 17 ? { ...p, here: true, place: 0.5 } : p)) }, 'forward', 17, 'urgent')
   }

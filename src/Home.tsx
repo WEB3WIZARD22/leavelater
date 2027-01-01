@@ -1,60 +1,84 @@
-import { clock, sentence, type Entry } from './line'
+import { useEffect, useRef, useState } from 'react'
 
-const example: Entry[] = [
-  { at: '2027-01-04T08:12:00Z', kind: 'forward', number: 31, reason: 'urgent' },
-  { at: '2027-01-04T08:04:00Z', kind: 'back', number: 5, reason: 'late' },
-  { at: '2027-01-04T07:51:00Z', kind: 'desk', number: 12, reason: null },
+import { Strip, type Row } from './Strip'
+
+const line: Row[] = [
+  { number: 10, look: 'inside', text: 'Inside now' },
+  { number: 11, look: 'here', text: 'At the clinic' },
+  { number: 12, look: 'here', text: 'At the clinic' },
+  { number: 13, look: 'home', text: 'Not here yet' },
+  { number: 14, look: 'me', text: 'You' },
 ]
+const late: Row = { number: 16, look: 'here', text: 'At the clinic' }
+const first = [...line, late]
+const then = [line[0], { ...late, note: 'Moved to the front: urgent care' }, ...line.slice(1)]
 
 export function Home() {
+  const box = useRef<HTMLDivElement>(null)
+  const [jumped, setJumped] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+  // Number 16 goes to the front once, when the visitor can see the whole line.
+  useEffect(() => {
+    let timer = 0
+    const eye = new IntersectionObserver(([seen]) => {
+      if (!seen.isIntersecting) return
+      eye.disconnect()
+      timer = window.setTimeout(() => setJumped(true), 900)
+    }, { threshold: 0.8 })
+    eye.observe(box.current!)
+    return () => { eye.disconnect(); clearTimeout(timer) }
+  }, [])
+
   return (
-    <div className="page home">
-      <header className="band top hero">
-        <div>
-          <p className="clinic">LeaveLater</p>
-          <h1>Wait at home. Nobody jumps the line in secret.</h1>
-          <p>An honest waiting line for clinics. Take a number on your phone, leave when your turn is near, and see every change in the line.</p>
-          <div className="actions">
-            <a className="button big" href="/demo">Try a busy morning</a>
-            <a className="button second" href="/staff">Open a line for my clinic</a>
-          </div>
-          <p className="small">The demo takes about a minute. You need no account.</p>
+    <div className="home">
+      <header className="wide hero">
+        <nav><b>LeaveLater</b><a href="/staff">For clinics</a></nav>
+        <div className="say">
+          <h1>Wait at home. <span>Nobody jumps the line in secret.</span></h1>
+          <p>Take a clinic number on your phone. Leave when your turn is near.</p>
+          <a className="button big" href="/demo">Try a busy morning</a>
+          <p className="small">One minute. No account.</p>
         </div>
         <div className="ticket" aria-hidden="true"><span>Your number</span><strong>14</strong><span>Leave home at about 9:10 am</span></div>
       </header>
 
       <main>
-        <section className="band">
+        <section className="wide shown">
+          <div className="say">
+            <h2>You see it when somebody goes first.</h2>
+            <p>A very sick person must go first. So the staff can move somebody, but they must give a reason, and every phone in the line shows it.</p>
+            <p><b>Nobody can delete this record, not even the clinic.</b></p>
+          </div>
+          <div ref={box} className="roll">
+            <Strip rows={jumped ? then : first} label="An example of a line. Number 16 was moved to the front because of urgent care." />
+            <p className={jumped ? 'stamp on' : 'stamp'}><time>8:52 am</time> Number 16 moved to the front. Reason: urgent care.</p>
+          </div>
+        </section>
+
+        <section className="wide how">
           <h2>How it works</h2>
           <ol className="steps">
-            <li><b>Take a number at home</b><span>Open the clinic’s link. You give no name and no phone number.</span></li>
-            <li><b>Leave when your phone says so</b><span>It counts the people before you, and how fast the line moves today.</span></li>
-            <li><b>Scan the code at the gate</b><span>Only people who are really there are called. If somebody is absent, the next person goes in.</span></li>
+            <li><b>Take a number at home</b><span>Open the clinic’s link. No name, no phone number.</span></li>
+            <li><b>Leave when your phone says so</b><span>It knows how fast the line moves today.</span></li>
+            <li><b>Scan the code at the gate</b><span>If somebody is absent, the next person goes in.</span></li>
           </ol>
+          <p><b>No smartphone?</b> Every third number is kept for people who come in person.</p>
+          <details>
+            <summary>What we can’t promise</summary>
+            <ul className="opened">
+              <li>Staff can still let somebody into the room without the app. But then the number on your phone doesn’t match, and you can ask.</li>
+              <li>The time to leave is a guess. It gets better during the day.</li>
+            </ul>
+          </details>
         </section>
 
-        <section className="band honest">
-          <h2>Every change is written down, for everybody</h2>
-          <p>A very sick person must go first. So the staff can move somebody, but they have to give a reason, and every phone in the line shows it.</p>
-          <ul className="record">{example.map((r) => <li key={r.at}><time>{clock(r.at, 'Africa/Lagos')}</time><span>{sentence(r)}</span></li>)}</ul>
-          <p className="small">An example. Nobody can change or delete this list, not even the clinic.</p>
-        </section>
-
-        <section className="band">
-          <h2>People without a smartphone are not pushed out</h2>
-          <p>Every third number is kept for people who come in person. They get it at the desk, on a piece of paper.</p>
-          <h2>What we can’t promise</h2>
-          <ul className="plain-list">
-            <li>Staff can still let somebody into the room without the app. But then the number on your phone doesn’t match, and you can ask.</li>
-            <li>The time to leave is a guess. It gets better during the day.</li>
-            <li>LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</li>
-          </ul>
-        </section>
-
-        <section className="band last">
-          <h2>For clinics: free, and ready in two minutes</h2>
-          <p>Make an account, share one link on WhatsApp, and print one poster for the gate. Then press one button all day: Next.</p>
-          <a className="button" href="/staff">Open a line for my clinic</a>
+        <section className="wide clinics">
+          <div>
+            <h2>For clinics: free, and ready in two minutes</h2>
+            <p>Share one link, print one poster, and press one button all day: Next.</p>
+          </div>
+          <a className="button second" href="/staff">Open a line for my clinic</a>
+          <p className="small">LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</p>
         </section>
       </main>
     </div>

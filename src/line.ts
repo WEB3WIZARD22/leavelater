@@ -88,6 +88,14 @@ const reasons: Record<string, string> = {
   mistake: 'correcting a mistake',
 }
 
+/** Why somebody is not at the place of their number: shown on the ticket in the line. */
+export function moveOf(line: Line, number: number): string {
+  const move = line.record.find((r) => r.number === number && (r.kind === 'forward' || r.kind === 'back'))
+  if (!move) return ''
+  const where = move.kind === 'back' ? 'Moved back' : move.reason === 'urgent' ? 'Moved to the front' : 'Moved forward'
+  return move.reason && reasons[move.reason] ? `${where}: ${reasons[move.reason]}` : where
+}
+
 /** One line of the honest record. */
 export function sentence({ kind, number, reason }: Entry): string {
   const because = reason && reasons[reason] ? ` Reason: ${reasons[reason]}.` : ''
