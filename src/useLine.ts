@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { call, CallError } from './call'
+import { nextLook, type Line, type Ticket } from './line'
+import { phoneCode, recall, remember } from './phone'
+
+export const backend = { url: __BACKEND_URL__, key: __BACKEND_KEY__ }
+
+type Saved = { line: Line | null; ticket: Ticket | null; at: number }
+
+function saved(code: string): Saved | null {
+  try {
+    const known = JSON.parse(recall(`line.${code}`) ?? 'null') as Saved | null
+    return known && Date.now() - known.at < 12 * 3600_000 ? known : null
+  } catch { return null }
+}
+
+/** The line of one clinic and this phone's number. It looks for news while the page is open on the screen. */
+export function useLine(code: string) {
+  const [state, setState] = useState<Saved | null>(() => saved(code))
+  const [missing, setMissing] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const latest = useRef(state)
+
+  const keep = useCallback((line: Line | null, ticket: Ticket | null) => {
+    const next = { line, ticket, at: Date.now() }
+    latest.current = next
+    remember(`line.${code}`, JSON.stringify(next))
+    setState(next)
+    setOffline(false)
+  }, [code])
+
+  const look = useCallback(async () => {
+    try {
+      const line = await call<Line | null>(backend, 'get_line', { clinic_code: code })
+      setMissing(line === null)
+      // The number is asked for once. After that, the public line already tells us everything about it.
+      const known = latest.current?.ticket && latest.current.line?.day === line?.day ? latest.current.ticket : null
+      const ticket = known ?? (line?.day
+        ? await call<Ticket | null>(backend, 'my_number', { clinic_code: code, phone: phoneCode() }) : null)
+      keep(line, ticket)
+    } catch { setOffline(true) }
+  }, [code, keep])
+
+  /** Presses a button for this phone. It throws the reason when the database says no. */
+  const press = useCallback(async (name: string, extra: object = {}) => {
+    const ticket = await call<Ticket>(backend, name, { clinic_code: code, phone: phoneCode(), ...extra })
+    const line = await call<Line | null>(backend, 'get_line', { clinic_code: code })
+    keep(line, ticket)
+  }, [code, keep])
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    let stopped = false
+    const round = async () => {
+      clearTimeout(timer)
+      if (document.hidden) return
+      await look()
+      if (stopped) return
+      const wait = nextLook(latest.current?.line ?? null, latest.current?.ticket ?? null)
+      timer = setTimeout(round, wait * (0.85 + Math.random() * 0.3))
+    }
+    void round()
+    document.addEventListener('visibilitychange', round)
+    window.addEventListener('online', round)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', round)
+      window.removeEventListener('online', round)
+    }
+  }, [look])
+
+  return { line: state?.line ?? null, ticket: state?.ticket ?? null, at: state?.at ?? 0, missing, offline, look, press }
+}
+
+export const reasonOf = (error: unknown) => (error instanceof CallError ? error.message : 'no_answer')
