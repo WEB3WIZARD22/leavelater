@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { call } from './call'
-import { moveOf, problem, type Line } from './line'
+import { clock, dayName, goesOn, moveOf, people, problem, type Line } from './line'
 import { Message, TheRecord } from './Patient'
 import { Poster } from './Poster'
 import { ask, enter, forgot, leave, links, newPassword, signedIn, type Clinic } from './clinic'
@@ -183,7 +183,10 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   const [trouble, setTrouble] = useState('')
   const [moving, setMoving] = useState<number | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
-  const [paper, setPaper] = useState<number | null>(null)
+  const [paper, setPaper] = useState<{ number: number; check: number } | null>(null)
+  const [late, setLate] = useState(false)
+  const [told, setTold] = useState('')
+  const [checks, setChecks] = useState<Record<string, number>>({})
   const pressing = useRef(false)
   useEffect(() => { document.title = `Desk · ${clinic.name}` })
 
@@ -204,13 +207,19 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', round) }
   }, [look])
 
+  // The secret codes, asked for only when somebody new is in the line.
+  const unknown = line?.day && !line.planned ? [line.inside, ...line.waiting.map((w) => w.number)].filter((n) => n !== null && !checks[n]).join() : ''
+  useEffect(() => {
+    if (unknown) void ask<Record<string, number>>('desk_checks').then(setChecks, () => {})
+  }, [unknown])
+
   async function press(name: string, body: Record<string, unknown> = {}) {
     if (pressing.current) return null
     pressing.current = true
     setBusy(true)
     setTrouble('')
     try {
-      const answer = await ask<Line | { number: number; line: Line }>(name, body)
+      const answer = await ask<Line | { number: number; check: number; line: Line }>(name, body)
       setLine('line' in answer ? answer.line : answer)
       return answer
     } catch (error) {
@@ -223,13 +232,15 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   }
 
   if (!line) return offline ? <Message title="No internet"><button onClick={() => void look()}>Try again</button></Message> : <Message title="Opening the line…" />
-  if (!line.day) return <OpenLine clinic={clinic} onLeave={onLeave} busy={busy} trouble={trouble} onOpen={(body) => void press('open_line', body)} />
+  if (!line.day || line.planned) return <OpenLine first={line.planned ? line.waiting.length : 0} clinic={clinic} onLeave={onLeave} busy={busy} trouble={trouble} onOpen={(body) => void press('open_line', body)} />
 
   // In an empty line, the link and the poster matter most. So the settings start open then.
   const quietStart = line.inside === null && line.waiting.length === 0 && line.seen === 0
-  const row = ({ number }: Line['waiting'][number], i: number): Row => ({
-    number, look: i === 0 ? 'me' : 'here', text: i === 0 ? 'Next' : '', note: moveOf(line, number),
-    extra: <button className="plain" disabled={busy} aria-label={`Move number ${number}`} onClick={() => setMoving(number)}>Move</button>,
+  const on = goesOn(line)
+  const more = ({ number, was }: Line['waiting'][number]) => <>{checks[number] && <>Code <b className="check">{checks[number]}</b></>}{was && <small>Was number {was}</small>}</>
+  const row = (who: Line['waiting'][number], i: number): Row => ({
+    number: who.number, look: i === 0 ? 'me' : 'here', text: more(who), note: moveOf(line, who.number),
+    extra: <button className="plain" disabled={busy} aria-label={`Move number ${who.number}`} onClick={() => setMoving(who.number)}>Move</button>,
   })
   const here = line.waiting.filter((w) => w.here)
   const absent = line.waiting.filter((w) => !w.here)
@@ -241,6 +252,8 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
           <p className="clinic">{clinic.name}</p>
           {offline && <p className="note" role="status">No internet. This line may be old.</p>}
           <p aria-live="polite" className="now">{line.inside === null ? 'Nobody is inside' : <>Inside now <strong>{line.inside}</strong></>}</p>
+          {line.inside !== null && checks[line.inside] && <p className="ask-code">Ask for the secret code. It must be <b>{checks[line.inside]}</b></p>}
+          {on && line.pausedUntil && <div className="note break"><p>Break until {clock(on, line.timezone)}</p><button className="plain" disabled={busy} onClick={() => void press('pause_line')}>Go on now</button></div>}
         </div>
         <div className="press">
           <button className="next" disabled={busy || (here.length === 0 && line.inside === null)} data-off={here.length === 0 && line.inside === null ? '' : undefined} onClick={() => void press('next_number', { after: line.inside })}>
@@ -257,7 +270,7 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
           <div className="give">
             <button disabled={busy || line.stopped} data-off={line.stopped ? '' : undefined} onClick={async () => {
               const answer = await press('desk_number')
-              if (answer && 'number' in answer) setPaper(answer.number)
+              if (answer && 'number' in answer) setPaper(answer)
             }}>Give a number at the desk</button>
             <p className="small">For somebody who came without a phone.</p>
           </div>
@@ -277,6 +290,16 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
         </div>
 
         <div className="side">
+          {(line.waiting.length > 0 || line.movedTo) && (
+            <section>
+              <h2>{line.movedTo && line.waiting.length === 0 ? `Moved to ${dayName(line.movedTo)}` : 'Can’t see everybody in time?'}</h2>
+              <p>{line.movedTo && line.waiting.length === 0 ? `${people(line.shifted?.length ?? 0)} will come first on that day.` : 'Tell the whole line at once: a break, or another day.'}</p>
+              <div className="actions">
+                <button className="second" disabled={busy} onClick={() => setLate(true)}>{line.movedTo && line.waiting.length === 0 ? 'Change the day' : 'Change the time or day'}</button>
+                {line.movedTo && <button className="plain" onClick={() => setTold(line.movedTo!)}>Tell people on WhatsApp</button>}
+              </div>
+            </section>
+          )}
           <TheRecord line={line} />
           <details open={quietStart}>
             <summary>Clinic settings</summary>
@@ -302,6 +325,7 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
       {chosen !== null && (
         <Box onClose={() => setChosen(null)}>
           <h2>Number {chosen}</h2>
+          <p>{more(absent.find((w) => w.number === chosen) ?? { number: chosen, here: false })}</p>
           <div className="press">
             <button autoFocus disabled={busy} onClick={async () => { await press('desk_arrival', { number: chosen }); setChosen(null) }}>Arrived</button>
             <button className="second" disabled={busy} onClick={() => { setMoving(chosen); setChosen(null) }}>Move</button>
@@ -313,10 +337,24 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
         <Move number={moving} busy={busy} trouble={trouble} onClose={() => { setTrouble(''); setMoving(null) }}
           onMove={async (body) => { if (await press('move_number', body)) setMoving(null) }} />
       )}
+      {late && (
+        <Late line={line} busy={busy} trouble={trouble} onClose={() => { setTrouble(''); setLate(false) }}
+          onPause={async (until) => { if (await press('pause_line', { until })) setLate(false) }}
+          onDay={async (to_day, starts) => { if (await press('move_day', { to_day, starts })) { setLate(false); setTold(to_day) } }} />
+      )}
+      {told && (
+        <Box onClose={() => setTold('')}>
+          <h2>Everybody moved to {dayName(told)}</h2>
+          <p>Each phone shows the new day as soon as its page is open. Tell people on WhatsApp too, so that nobody travels for nothing.</p>
+          <a className="button" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${clinic.name}: we can’t see everybody today. If you have a number and were not seen, your visit is on ${dayName(told)}. You keep your place. See your new number: ${links(clinic).line}`)}`}>Tell people on WhatsApp</a>
+          <p className="small">People with a paper keep it. On that day you see their old number next to the new one.</p>
+          <button className="plain" onClick={() => setTold('')}>Done</button>
+        </Box>
+      )}
       {paper !== null && (
         <Box onClose={() => setPaper(null)}>
           <h2>Write this on a piece of paper</h2>
-          <div className="ticket"><strong>{paper}</strong><span>{clinic.name}</span></div>
+          <div className="ticket"><strong>{paper.number}</strong><span className="proof">Secret code <b>{paper.check}</b></span><span>{clinic.name}</span></div>
           <button autoFocus onClick={() => setPaper(null)}>Done</button>
         </Box>
       )}
@@ -324,12 +362,13 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   )
 }
 
-function OpenLine({ clinic, onLeave, busy, trouble, onOpen }: { clinic: Clinic; onLeave: () => void; busy: boolean; trouble: string; onOpen: (body: Record<string, unknown>) => void }) {
+function OpenLine({ first, clinic, onLeave, busy, trouble, onOpen }: { first: number; clinic: Clinic; onLeave: () => void; busy: boolean; trouble: string; onOpen: (body: Record<string, unknown>) => void }) {
   const { submit } = useForm(async (form) => onOpen({ size: Number(form.get('size')), minutes: Number(form.get('minutes')) }))
   return (
     <Sheet title="Good morning. Open today’s line?" above={clinic.name}>
       <form onSubmit={submit}>
-        <label>How many patients can you see today?<input name="size" type="number" inputMode="numeric" min={1} max={300} defaultValue={60} required /></label>
+        {first > 0 && <p className="warn">{people(first)} from an earlier day {first === 1 ? 'goes' : 'go'} first. Please count them too.</p>}
+        <label>How many patients can you see today?<input name="size" type="number" inputMode="numeric" min={Math.max(1, first)} max={300} defaultValue={Math.max(60, first)} required /></label>
         <label>About how many minutes for each patient?<input name="minutes" type="number" inputMode="numeric" min={1} max={120} defaultValue={8} required /></label>
         <p className="small">Every third number is kept for people who come in person.</p>
         <Trouble text={trouble} />
@@ -337,6 +376,40 @@ function OpenLine({ clinic, onLeave, busy, trouble, onOpen }: { clinic: Clinic; 
       </form>
       <LogOut onLeave={onLeave} />
     </Sheet>
+  )
+}
+
+/** The clinic is late, or can't see everybody. One press tells the whole line. */
+function Late({ line, busy, trouble, onPause, onDay, onClose }: {
+  line: Line; busy: boolean; trouble: string; onPause: (until: string) => void; onDay: (day: string, starts: string) => void; onClose: () => void
+}) {
+  const waiting = line.waiting.length
+  const [what, setWhat] = useState(waiting ? '' : 'day')
+  const after = (days: number) => new Date(Date.parse(`${line.day}T12:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+  const { submit } = useForm(async (form) => what === 'day'
+    ? onDay(String(form.get('day')), String(form.get('starts'))) : onPause(String(form.get('until'))))
+  return (
+    <Box onClose={onClose}>
+      <h2>{waiting ? 'When can you go on?' : 'Change the day'}</h2>
+      <form onSubmit={submit}>
+        {waiting > 0 && (
+          <fieldset>
+            <legend>{people(waiting)} {waiting === 1 ? 'is' : 'are'} waiting</legend>
+            <label className="choice"><input type="radio" name="what" required onChange={() => setWhat('pause')} />Later today</label>
+            <label className="choice"><input type="radio" name="what" required onChange={() => setWhat('day')} />On another day</label>
+          </fieldset>
+        )}
+        {what === 'pause' && <label>The line goes on at<input name="until" type="time" required /></label>}
+        {what === 'day' && <>
+          <label>New day<input name="day" type="date" min={after(1)} max={after(60)} defaultValue={line.movedTo ?? after(1)} required /></label>
+          <label>The line starts at<input name="starts" type="time" defaultValue="08:00" required /></label>
+        </>}
+        {what && <p className="warn">{what === 'day' ? 'Everybody who waits keeps the same order and goes first on that day. No new numbers today.' : 'Every phone counts again from this time.'}</p>}
+        <Trouble text={trouble} />
+        <button disabled={busy || !what}>{what === 'day' ? 'Move everybody' : 'Save'}</button>
+        <button type="button" className="plain" onClick={onClose}>Cancel</button>
+      </form>
+    </Box>
   )
 }
 

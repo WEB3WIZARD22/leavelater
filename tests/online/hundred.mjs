@@ -54,6 +54,14 @@ const shown = await call('get_line', { clinic_code: code })
 check(shown.body.waiting.length === 100, 'the public page shows 100 people')
 const stranger = await call('next_number', { after: null })
 check(stranger.status === 401 || stranger.status === 403, `a stranger can't press Next (${stranger.status})`)
+check(answers.every((a) => a.body.check >= 1000 && a.body.check <= 9999), 'every phone got a secret code')
+check(!JSON.stringify(shown.body).includes('"check"'), 'the public page shows no secret code')
+for (const [name, body] of [['desk_checks', {}], ['move_day', { to_day: '2027-03-01', starts: '08:00' }], ['pause_line', { until: '23:30' }]]) {
+  const answer = await call(name, body)
+  check(answer.status === 401 || answer.status === 403, `a stranger can't use "${name}" (${answer.status})`)
+}
+const later = await call('my_next_day', { clinic_code: code, phone: phones[0] })
+check(later.status === 200 && later.body === null, 'no new day for somebody who was not moved')
 for (const table of ['clinics', 'lines', 'tickets', 'records']) {
   const read = await fetch(`${url}/rest/${table}?limit=1`, { headers })
   check(read.status === 401, `a stranger can't read the table "${table}" (${read.status})`)

@@ -1,7 +1,10 @@
 // What the line says, in plain words. No screen code here, so the tests can read it.
 
-export type Entry = { at: string; kind: string; number: number | null; reason: string | null }
-export type Waiting = { number: number; here: boolean }
+export type Entry = {
+  at: string; kind: string; number: number | null; reason: string | null
+  day?: string | null; people?: number | null; until?: string | null // only when the clinic pauses or changes the day
+}
+export type Waiting = { number: number; here: boolean; was?: number } // was: the number on an earlier day
 export type Line = {
   clinic: string
   code: string
@@ -19,9 +22,16 @@ export type Line = {
   record: Entry[]
   calledAt?: string | null // since when the person inside is there
   pace?: number | null // how many minutes a visit really takes today
+  planned?: boolean // true: people from an earlier day are in the line, but the clinic has not opened it yet
+  startsAt?: string | null
+  pausedUntil?: string | null
+  movedTo?: string | null // the new day of everybody who could not be seen
+  shifted?: number[] // the numbers that went to that day
   now: string
 }
-export type Ticket = { number: number; status: 'home' | 'here' | 'inside' | 'done' | 'closed' | 'returned'; missed: number }
+/** "check" is the secret code. Only this phone and the desk know it. */
+export type Ticket = { number: number; status: 'home' | 'here' | 'inside' | 'done' | 'closed' | 'returned' | 'moved'; missed: number; check?: number }
+export type NextDay = { clinic: string; timezone: string; day: string; startsAt: string; minutes: number; number: number; was: number; check: number }
 
 /** How many people are before this number. Everybody in the line counts, also the people who are still at home. */
 export function before(line: Line, number: number): number {
@@ -39,25 +49,45 @@ export function minutesEach(line: Line): number {
   return Math.min(Math.max(line.pace, line.minutes / 3, 1), line.minutes * 3)
 }
 
+/** When the line goes on, if the clinic has a break or has not started yet. Otherwise null. */
+export function goesOn(line: Line): string | null {
+  const at = line.pausedUntil ?? (line.inside === null && line.seen === 0 ? line.startsAt : null)
+  return at && Date.parse(at) > Date.parse(line.now) ? at : null
+}
+
+const standstill = (line: Line): number => {
+  const at = goesOn(line)
+  return at ? (Date.parse(at) - Date.parse(line.now)) / 60_000 : 0
+}
+
 /** Minutes until `people` more visits are over, and the one that goes on now. */
 export function waitFor(line: Line, people: number): number {
   const each = minutesEach(line)
+  if (goesOn(line)) return standstill(line) + people * each
   const spent = line.inside !== null && line.calledAt ? (Date.parse(line.now) - Date.parse(line.calledAt)) / 60_000 : each
   return people * each + Math.max(0, each - spent)
 }
 
+/** When this number will go in, in milliseconds. A guess, and it changes with the line. */
+export const turnAt = (line: Line, number: number, now: number): number => now + waitFor(line, before(line, number)) * 60_000
+
 /**
  * When to leave home, in milliseconds. Some people before you may not come, and then the line is faster.
- * So we count only three quarters of the wait and add 10 spare minutes.
+ * So we count only three quarters of the wait and add 10 spare minutes. A break of the clinic counts in full.
  */
 export function leaveAt(line: Line, number: number, trip: number, now: number): number {
-  const wait = waitFor(line, before(line, number))
-  return now + (wait * 0.75 - trip - 10) * 60_000
+  const still = standstill(line)
+  const wait = waitFor(line, before(line, number)) - still
+  return now + (still + wait * 0.75 - trip - 10) * 60_000
 }
+
+/** When to be at the clinic. */
+export const beThereAt = (line: Line, number: number, now: number): number => leaveAt(line, number, 0, now)
 
 /** The public line is newer than what the phone remembers about its own number, so it wins. */
 export function statusNow(line: Line, ticket: Ticket): Ticket['status'] {
   if (line.inside === ticket.number) return 'inside'
+  if (line.shifted?.includes(ticket.number)) return 'moved'
   const waiting = line.waiting.find((w) => w.number === ticket.number)
   if (waiting) return waiting.here ? 'here' : 'home'
   const closing = line.record.find((r) => r.number === ticket.number && (r.kind === 'closed' || r.kind === 'returned'))
@@ -81,6 +111,13 @@ export function clock(at: string, timezone: string): string {
     .format(new Date(at))
 }
 
+/** A time that is only a guess: in steps of 5 minutes. */
+export const about = (at: number, timezone: string): string => clock(new Date(Math.round(at / 300_000) * 300_000).toISOString(), timezone)
+
+/** "Monday 4 January" */
+export const dayName = (day: string): string =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00`)).replace(',', '')
+
 const reasons: Record<string, string> = {
   urgent: 'urgent care',
   late: 'came late',
@@ -97,7 +134,7 @@ export function moveOf(line: Line, number: number): string {
 }
 
 /** One line of the honest record. */
-export function sentence({ kind, number, reason }: Entry): string {
+export function sentence({ kind, number, reason, day, people: count, until }: Entry, timezone = 'Africa/Lagos'): string {
   const because = reason && reasons[reason] ? ` Reason: ${reasons[reason]}.` : ''
   switch (kind) {
     case 'forward': return `Number ${number} moved ${reason === 'urgent' ? 'to the front' : 'forward'}.${because}`
@@ -109,6 +146,10 @@ export function sentence({ kind, number, reason }: Entry): string {
     case 'returned': return `Number ${number} was given back.`
     case 'opened': return 'The numbers kept for the desk are now open to everybody.'
     case 'stopped': return 'The clinic stopped giving new numbers.'
+    case 'moved_day': return `The clinic could not see everybody. ${people(count ?? 0)} moved to ${dayName(day!)}, in the same order.`
+    case 'carried': return `${people(count ?? 0)} could not be seen on ${dayName(day!)}. They go first today.`
+    case 'paused': return `The clinic has a break. The line goes on at ${clock(until!, timezone)}.`
+    case 'resumed': return 'The break is over. The line goes on.'
     case 'restarted': return 'The clinic gives new numbers again.'
     default: return 'The line changed.'
   }
@@ -135,6 +176,10 @@ export function problem(message: string): string {
     no_such_number: 'Nobody has this number today.',
     not_waiting: 'This number is not waiting any more.',
     no_number_yet: 'You don’t have a number yet.',
+    time_is_over: 'This time is over already. Please choose a later time.',
+    wrong_day: 'Please choose a day from tomorrow on, at most 60 days from now.',
+    day_is_taken: 'Other people are planned for this day already. Please choose another day.',
+    nobody_is_waiting: 'Nobody is waiting, so there is nobody to move.',
   }
   return words[message] ?? 'We can’t reach the clinic’s line. Check your internet and try again.'
 }

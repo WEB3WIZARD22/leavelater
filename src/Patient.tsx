@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import {
-  before, clock, hereBefore, howLong, leaveAt, people, problem, sentence, statusNow, type Line, type Ticket, waitFor,
+  about, before, beThereAt, clock, dayName, goesOn, hereBefore, howLong, leaveAt, people, problem, sentence, statusNow, turnAt, type Line,
+  type NextDay, type Ticket, waitFor,
 } from './line'
 import { Logo } from './Logo'
 import { areOn, canAsk, news, send, turnOn } from './messages'
@@ -11,7 +12,7 @@ import { reasonOf, useLine } from './useLine'
 
 /** The page behind the clinic's link. With "#gate-…" in the address, the person has just scanned the poster. */
 export function Patient({ code }: { code: string }) {
-  const { line, ticket, at, missing, offline, look, press } = useLine(code)
+  const { line, ticket, later, giveBackLater, at, missing, offline, look, press } = useLine(code)
   const [busy, setBusy] = useState(false)
   const [trouble, setTrouble] = useState('')
   const [gate, setGate] = useState(() => gateFromAddress())
@@ -63,6 +64,14 @@ export function Patient({ code }: { code: string }) {
       : <Message title="Opening the line…" />
   }
 
+  if (later) {
+    return <Later later={later} busy={busy} trouble={trouble} onGiveBack={async () => {
+      setBusy(true)
+      setTrouble('')
+      try { await giveBackLater() } catch (error) { setTrouble(problem(reasonOf(error))) } finally { setBusy(false) }
+    }} />
+  }
+
   return (
     <PatientView line={line} ticket={ticket} busy={busy} trouble={trouble} gate={gate} messages={<Messages />}
       oldSince={offline ? at : 0} onTake={() => void act('take_number')} onGiveBack={() => void act('give_back')} />
@@ -97,7 +106,7 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
   const alone = !line.day || (status !== null && !waiting)
   const theLine = <>
     <TheLine line={line} mine={waiting ? ticket!.number : null} />
-    {(ticket || line.moved > 0) && <TheRecord line={line} />}
+    {(ticket || line.moved > 0 || line.movedTo) && <TheRecord line={line} />}
   </>
   return (
     <div className={`page is-${look} ${alone ? 'alone' : 'split'}${waiting ? ' joined' : ''}`}>
@@ -147,7 +156,7 @@ const trips = [10, 20, 30, 45, 60, 90, 120]
 function Trip({ trip, onChange }: { trip: number; onChange: (minutes: number) => void }) {
   return (
     <label className={trip ? 'trip' : 'trip first'}>
-      {trip ? 'My trip takes' : 'How long is your trip to the clinic?'}
+      {trip ? 'My trip takes' : 'How long is your trip? We tell you when to leave.'}
       <select value={trip || ''} onChange={(event) => onChange(Number(event.target.value))}>
         <option value="" disabled>Choose</option>
         {trips.map((minutes) => <option key={minutes} value={minutes}>{howLong(minutes)}</option>)}
@@ -158,14 +167,19 @@ function Trip({ trip, onChange }: { trip: number; onChange: (minutes: number) =>
 
 function NoNumber({ line, gate, busy, onTake }: { line: Line; gate: string; busy: boolean; onTake: () => void }) {
   const count = line.waiting.length
+  const on = goesOn(line)
+  if (line.planned) {
+    return <><h1>The line is not open yet</h1>
+      <p>{people(count)} from an earlier day go first today{on ? `, from about ${clock(on, line.timezone)}` : ''}. New numbers come when the clinic opens the line.</p></>
+  }
   if (line.full) {
     return <><h1>{line.stopped ? 'No new numbers now' : 'All numbers are gone today'}</h1>
-      <p>{line.stopped ? 'The clinic has stopped giving numbers.' : 'You don’t have to travel for nothing.'} If you are at the clinic, ask at the desk.</p></>
+      <p>{line.movedTo ? 'The clinic can’t see more people today.' : line.stopped ? 'The clinic has stopped giving numbers.' : 'You don’t have to travel for nothing.'} If you are at the clinic, ask at the desk.</p></>
   }
   return (
     <>
       <h1>{gate ? 'Welcome. Take your number first.' : <>Wait at home, <span className="together">not at the clinic</span></>}</h1>
-      <p>{count === 0 ? 'Nobody is waiting yet.' : `${people(count)} in the line. About ${howLong(waitFor(line, count))} if you join now.`}</p>
+      <p>{count === 0 ? 'Nobody is waiting yet.' : `${people(count)} in the line. If you join now, your turn is at about ${about(Date.parse(line.now) + waitFor(line, count) * 60_000, line.timezone)}.`}</p>
       <button className="big" disabled={busy} onClick={onTake}>{busy ? 'Getting your number…' : 'Get my number'}</button>
       <p className="small">No account, no name and no phone number.</p>
     </>
@@ -177,36 +191,83 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
 }) {
   const ahead = before(line, ticket.number)
   const here = hereBefore(line, ticket.number)
-  const wait = howLong(waitFor(line, ahead))
   const now = Date.parse(line.now)
+  const on = goesOn(line)
+  const turn = `Your turn is at about ${about(turnAt(line, ticket.number, now), line.timezone)}`
+  const be = beThereAt(line, ticket.number, now)
+  const waiting = status === 'home' || status === 'here'
   const move = line.record.find((r) => r.number === ticket.number && (r.kind === 'back' || r.kind === 'forward' || r.kind === 'missed'))
   const [title, text] = {
     home: onTheWay ? [onTheWay.title, onTheWay.text] : leave === null
-      ? [ahead === 0 ? 'You are next' : `${people(ahead)} before you`,
-        `${ahead === 0 ? 'Please be at the clinic now.' : `About ${wait}.`} Tell us how long your trip takes, and we tell you when to leave.`]
+      ? be <= now
+        ? ['Come to the clinic now', ahead === 0 ? 'You are next.' : `${turn}. ${people(ahead)} before you.`]
+        : [<>Be at the clinic <span className="together">by {about(be, line.timezone)}</span></>, `${turn}. ${ahead === 0 ? 'You are the first.' : `${people(ahead)} before you.`}`]
       : leave <= now
-        ? ['Leave home now', `${ahead === 0 ? 'You are next' : `${people(ahead)} before you, about ${wait}`}, and your trip takes ${howLong(trip)}. Scan the code at the gate when you arrive.`]
-        : [`Leave home at about ${clock(new Date(Math.round(leave / 300_000) * 300_000).toISOString(), line.timezone)}`,
-          `${people(ahead)} before you, about ${wait}. This time can change, so check again later.`],
+        ? ['Leave home now', `${ahead === 0 ? 'You are next' : `${turn}, with ${people(ahead)} before you`}. Scan the code at the gate when you arrive.`]
+        : [<>Leave home at <span className="together">about {about(leave, line.timezone)}</span></>,
+          `Be at the clinic by ${about(be, line.timezone)}. ${turn}. This can change, so check again later.`],
     here: [here === 0 ? 'You are next' : `${people(here)} here before you`,
-      `${here === 0 ? 'The clinic knows that you are here. Stay near the door.' : `About ${howLong(waitFor(line, here))}. The clinic knows that you are here.`}${
+      `${here === 0 ? 'The clinic knows that you are here. Stay near the door.' : `Your turn is at about ${about(now + waitFor(line, here) * 60_000, line.timezone)}. The clinic knows that you are here.`}${
         ahead > here ? ` ${people(ahead - here)} with an earlier place ${ahead - here === 1 ? 'is' : 'are'} not here yet.` : ''}`],
     inside: ['It’s your turn', 'Please go in now.'],
     done: ['You were seen today', 'Your number is used. We wish you good health.'],
     closed: ['Your number is closed', 'It was called twice and you were not there. If you are at the clinic, please ask at the desk.'],
+    moved: [`The line moved to ${line.movedTo ? dayName(line.movedTo) : 'another day'}`, 'You have no number for that day. To come then, take a new number on that morning.'],
     returned: ['You gave your number back', 'Somebody else is seen sooner. Thank you.'],
   }[status]
-  useEffect(() => { document.title = `${title} · LeaveLater` })
+  const words = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { document.title = `${words.current?.textContent} · LeaveLater` })
   return (
     <div className="mine">
-      <div className="words" aria-live="polite"><h1>{title}</h1><p>{text}</p></div>
-      {move && (status === 'home' || status === 'here') && <p className="note">{sentence(move)}</p>}
+      <div className="words" aria-live="polite"><h1 ref={words}>{title}</h1><p>{text}</p></div>
+      {waiting && on && <p className="note">{line.pausedUntil ? 'The clinic has a break. The line goes on' : 'The line starts'} at {clock(on, line.timezone)}.</p>}
+      {move && waiting && <p className="note">{sentence(move)}</p>}
       {children}
       <div className="ticket">
         <span>Your number</span>
         <strong>{ticket.number}</strong>
+        {ticket.check && (waiting || status === 'inside') && <Proof check={ticket.check} />}
         <span>{line.inside === null || status === 'inside' ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(new Date(`${line.day}T12:00`)) : `Number ${line.inside} is inside now`}</span>
       </div>
+    </div>
+  )
+}
+
+/** Anybody can say "number 14 is mine". Only the real owner knows this code. */
+const Proof = ({ check }: { check: number }) => (
+  <span className="proof">Secret code <b>{check}</b><small>Say it when you are called. It proves that the number is yours.</small></span>
+)
+
+/** The clinic could not see this person, and gave another day. */
+function Later({ later, busy, trouble, onGiveBack }: { later: NextDay; busy: boolean; trouble: string; onGiveBack: () => void }) {
+  const turn = Date.parse(later.startsAt) + (later.number - 1) * later.minutes * 60_000
+  useEffect(() => { document.title = `New day: ${dayName(later.day)} · LeaveLater` })
+  return (
+    <div className="page is-moved alone">
+      <header className="band top">
+        <Logo />
+        <div className="face">
+          <p className="clinic">{later.clinic}</p>
+          <div className="mine">
+            <div className="words" aria-live="polite">
+              <h1>New day: {dayName(later.day)}</h1>
+              <p>The clinic could not see everybody. You keep your place in the line. Your turn is at about {about(turn, later.timezone)}.</p>
+            </div>
+            {trouble && <p className="trouble" role="alert">{trouble}</p>}
+            <div className="ticket">
+              <span>Your new number</span>
+              <strong>{later.number}</strong>
+              <Proof check={later.check} />
+              <span>It was number {later.was}</span>
+            </div>
+            <p>Open this page again on that morning. It tells you when to leave home.</p>
+          </div>
+        </div>
+      </header>
+      <main className="band"><footer className="quiet">
+        <GiveBack busy={busy} onGiveBack={onGiveBack} later />
+        <p>LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</p>
+      </footer></main>
     </div>
   )
 }
@@ -226,7 +287,7 @@ function TheLine({ line, mine }: { line: Line; mine: number | null }) {
   )
 }
 
-const moves = ['forward', 'back', 'reopened']
+const moves = ['forward', 'back', 'reopened', 'moved_day', 'carried', 'paused']
 
 /** Only the moves are shown at once. A number that was given at the desk changes nobody's place. */
 export function TheRecord({ line }: { line: Line }) {
@@ -235,10 +296,10 @@ export function TheRecord({ line }: { line: Line }) {
   const shown = all ? line.record : moved
   return (
     <section className="changes">
-      {line.moved > 0 || all ? <h2>Changes in the line</h2> : <h2 className="calm">Nobody was moved today</h2>}
+      {moved.length > 0 || all ? <h2>Changes in the line</h2> : <h2 className="calm">Nobody was moved today</h2>}
       {shown.length > 0 && (
         <ul className="record">
-          {shown.map((r, i) => <li key={`${r.at} ${r.kind} ${r.number} ${i}`}><time>{clock(r.at, line.timezone)}</time><span>{sentence(r)}</span></li>)}
+          {shown.map((r, i) => <li key={`${r.at} ${r.kind} ${r.number} ${i}`}><time>{clock(r.at, line.timezone)}</time><span>{sentence(r, line.timezone)}</span></li>)}
         </ul>
       )}
       {shown.length > 0 && <p className="small">Nobody can delete this record, not even the clinic.</p>}
@@ -247,12 +308,12 @@ export function TheRecord({ line }: { line: Line }) {
   )
 }
 
-function GiveBack({ busy, onGiveBack }: { busy: boolean; onGiveBack: () => void }) {
+function GiveBack({ busy, onGiveBack, later = false }: { busy: boolean; onGiveBack: () => void; later?: boolean }) {
   const [sure, setSure] = useState(false)
-  if (!sure) return <button className="plain" onClick={() => setSure(true)}>I don’t need my number any more</button>
+  if (!sure) return <button className="plain" onClick={() => setSure(true)}>{later ? 'I can’t come on that day' : 'I don’t need my number any more'}</button>
   return (
     <section className="sure">
-      <p>Give your number back? You can’t get another one today.</p>
+      <p>Give your number back? {later ? 'You lose your place in that line.' : 'You can’t get another one today.'}</p>
       <button disabled={busy} onClick={onGiveBack}>Yes, give it back</button>
       <button className="plain" onClick={() => setSure(false)}>No, keep it</button>
     </section>

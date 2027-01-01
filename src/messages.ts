@@ -1,4 +1,4 @@
-import { hereBefore, leaveAt, statusNow, type Line, type Ticket } from './line.ts'
+import { clock, dayName, goesOn, hereBefore, leaveAt, statusNow, type Line, type Ticket } from './line.ts'
 
 export type News = { key: string; title: string; text: string }
 
@@ -7,6 +7,11 @@ export function news(line: Line, ticket: Ticket, trip: number): News | null {
   const status = statusNow(line, ticket)
   const text = `${line.clinic}, number ${ticket.number}`
   if (status === 'inside') return { key: `inside ${line.calledAt ?? ''}`, title: 'It’s your turn. Please go in.', text }
+  if (status === 'moved') return { key: `moved ${line.movedTo}`, title: `Your visit moved to ${line.movedTo ? dayName(line.movedTo) : 'another day'}`, text }
+  const on = line.pausedUntil && goesOn(line)
+  if (on && (status === 'here' || (status === 'home' && !(trip && leaveAt(line, ticket.number, trip, Date.parse(line.now)) <= Date.parse(line.now))))) {
+    return { key: `break ${on}`, title: `The line goes on at ${clock(on, line.timezone)}`, text }
+  }
   if (status === 'closed') return { key: 'closed', title: 'Your number was closed', text }
   if (status === 'here' && hereBefore(line, ticket.number) === 0) return { key: 'next', title: 'You are next', text }
   if (status === 'home' && trip) {

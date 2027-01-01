@@ -18,11 +18,17 @@ in [PRD.md](PRD.md).
 
 1. The receptionist opens the line in the morning and shares a link.
 2. Patients press **Get my number** at home. They give no name and no phone number.
-3. The phone says when to leave home. It looks at the people before you, the speed of the line today and your trip.
+3. The phone says when to be at the clinic and when to leave home. It looks at the people before you, the speed of the
+   line today and your trip.
 4. At the gate, you scan a code. Only people who are really there are called.
-5. If the staff move somebody, everybody in the line sees it at once, with the reason.
+5. When you are called, you say the secret code on your phone. Only the desk sees the same code, so nobody can say that
+   your number is theirs.
+6. If the staff move somebody, everybody in the line sees it at once, with the reason.
 
 Every third number is kept for people who come without a smartphone.
+
+If the clinic is late or can't see everybody, one press tells the whole line: a break, or another day. On the new day,
+the people who waited go first, in the same order and with the same secret code.
 
 ## Why the line is honest
 
@@ -33,7 +39,7 @@ clinic's account:
 - The database writes the public record itself. Nobody writes it by hand.
 - A line of the record can't be changed or deleted. Whole days are deleted after 30 days, for privacy.
 
-The tests in [tests/rules.test.mjs](tests/rules.test.mjs) try to break each of these rules. The rules are in
+The tests in [tests/rules.test.mjs](tests/rules.test.mjs) and [tests/days.test.mjs](tests/days.test.mjs) try to break each of these rules. The rules are in
 [migrations/](migrations).
 
 ## What it can't do
@@ -42,7 +48,8 @@ The tests in [tests/rules.test.mjs](tests/rules.test.mjs) try to break each of t
   people can ask.
 - Somebody with two phones can get two numbers.
 - The time to leave is a guess. It gets better during the day.
-- Messages on the phone work only while the page stays open.
+- Messages on the phone work only while the page stays open. If the clinic moves the line to another day, the phone shows
+  it when the page is opened. The clinic also gets a ready text for WhatsApp.
 - Whoever runs the whole system could publish new rules. That is why the code is public.
 
 **LeaveLater is not for emergencies.** In an emergency, go straight to the emergency ward.

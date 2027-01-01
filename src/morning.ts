@@ -100,4 +100,4 @@ export function asLine(m: Morning): Line {
   }
 }
 
-export const asTicket = (m: Morning): Ticket | null => (m.mine === null ? null : { number: m.mine, status: 'home', missed: 0 })
+export const asTicket = (m: Morning): Ticket | null => (m.mine === null ? null : { number: m.mine, status: 'home', missed: 0, check: 4821 })

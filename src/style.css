@@ -5,6 +5,7 @@
 .is-leave { --field: #b23a0e; }
 .is-here { --field: #1d4a9e; }
 .is-inside { --field: #ffc93c; --on: #16231f; --accent: #16231f; }
+.is-moved { --field: #1d4a9e; }
 .is-done, .is-closed, .is-returned { --field: #d5dedb; --on: #16231f; --accent: #0b5d52; }
 .is-desk { --field: #16231f; }
 
@@ -45,6 +46,10 @@ a.logo { min-height: 2.75rem; }
 .ticket strong { font-size: 8rem; line-height: .95; font-weight: 800; font-variant-numeric: tabular-nums; translate: -.025em; }
 .ticket span { font-weight: 600; }
 .ticket span:last-child { width: 100%; margin-top: .75rem; padding: .75rem 0 .5rem; border-top: 2px dashed #16231f55; text-align: center; }
+
+.ticket .proof { width: 100%; margin-top: .75rem; padding-top: .75rem; border-top: 2px dashed #16231f55; text-align: center; }
+.proof b { margin-left: .25rem; font-size: 1.75rem; line-height: 1.2; font-weight: 800; letter-spacing: .06em; font-variant-numeric: tabular-nums; vertical-align: -.06em; }
+.proof small { display: block; max-width: 19rem; margin: .125rem auto 0; font-size: 1rem; font-weight: 400; line-height: 1.35; text-wrap: balance; }
 
 /* The line: one strip of the same paper */
 .strip { position: relative; width: 100%; margin: 0; padding: 0 0 .75rem; list-style: none; background: var(--paper); overflow: clip;
@@ -129,7 +134,7 @@ select { min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); 
 @media (max-width: 59.99rem) {
   .joined .top { padding-bottom: 0; }
   .joined .ticket { padding-bottom: 0; -webkit-mask: none; mask: none; clip-path: none; }
-  .joined .ticket strong { padding-bottom: 1rem; }
+  .joined .ticket .proof { margin-top: .5rem; padding-bottom: .875rem; }
   .joined .ticket span:last-child, .joined .the-line > h2 { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
   .joined main.band { padding-top: 0; }
 }
@@ -180,6 +185,11 @@ dialog form > button:not(.plain), dialog > button:not(.plain) { width: 100%; }
 .who > button { flex: none; }
 .now { margin-top: .5rem; font-weight: 600; }
 .now strong { display: block; margin-left: -.08em; font-size: 8rem; line-height: .9; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ask-code b { font-size: 1.5rem; font-weight: 800; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.break { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; margin-top: .75rem; background: #ffffff26; }
+.top .break .plain { background: none; color: inherit; }
+.strip .check { width: auto; font-size: 1.1875rem; letter-spacing: .06em; }
+.strip small { display: block; font-size: 1rem; }
 .press { display: grid; gap: .75rem; width: 100%; align-content: end; }
 button.next { width: 100%; min-height: 6.5rem; font-size: 2.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 button.next:disabled { opacity: .4; cursor: default; }

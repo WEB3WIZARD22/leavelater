@@ -73,6 +73,14 @@ export function Home() {
             <p>Come to the clinic and ask for a number at the desk. Every third number is kept for people who come in person.</p>
           </details>
           <details>
+            <summary><h2>Can somebody take my number?</h2></summary>
+            <p>No. Your phone shows a secret code with your number. Only the clinic’s desk sees the same code. When you are called, you say it.</p>
+          </details>
+          <details>
+            <summary><h2>What if the clinic can’t see me today?</h2></summary>
+            <p>The clinic moves the whole line to another day. You keep your place, and your phone shows the new day and time when you open the page.</p>
+          </details>
+          <details>
             <summary><h2>What we can’t promise</h2></summary>
             <ul>
               <li>Staff can still let somebody into the room without the app. But then the number on your phone doesn’t match, and you can ask.</li>

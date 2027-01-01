@@ -56,6 +56,8 @@ test('messages: one for each new thing to do', () => {
   assert.equal(news(at(), mine(12), 0), null, 'no trip, no message')
   assert.equal(news(at(), mine(2), 30).key, 'next')
   assert.equal(news(at({ inside: 2, waiting: [] }), mine(2), 30).title, 'It’s your turn. Please go in.')
+  assert.equal(news(at({ waiting: [], shifted: [12], movedTo: '2027-01-05' }), mine(12), 30).title, 'Your visit moved to Tuesday 5 January')
+  assert.equal(news(at({ pausedUntil: '2027-01-04T13:00:00Z', timezone: 'Africa/Lagos' }), mine(12), 30).title.toLowerCase(), 'the line goes on at 2:00 pm')
 })
 
 test('the real speed of today counts, but a strange day cannot make it nonsense', () => {

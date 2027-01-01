@@ -83,7 +83,7 @@ On the pages we read, we found none of the first three points below:
 2. She says how long her trip takes, for example 40 minutes.
 3. Her phone shows: "Number 5 is inside now. Leave home at about 8:50."
 4. She arrives and scans the code at the gate. The app now knows that she is there.
-5. Her phone shows: "It's your turn. Please go in."
+5. Her phone shows: "It's your turn. Please go in." She says the secret code on her ticket, and the desk sees the same one.
 
 ## The rules of the line
 
@@ -97,6 +97,13 @@ On the pages we read, we found none of the first three points below:
 6. **If you are called and don't come,** you also move back 3 places. The second time, your number is closed.
 7. **You can give your number back** if you don't need it.
 8. **When all numbers are gone, the list is closed.** The page says so, and nobody travels for nothing.
+9. **Every number has a secret code of 4 digits.** Only the phone that took the number and the desk see it. It proves whose
+   number it is.
+10. **A break:** the clinic says when the line goes on, and every phone counts from then.
+11. **Another day:** if the clinic can't see everybody, all people who wait move together. They keep their order and their
+    secret code, and they go first on the new day. Everybody sees it in the record.
+
+Rules 9 to 11 come from our first tester (2 January 2027).
 
 ## The honest line
 

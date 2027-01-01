@@ -1,7 +1,7 @@
 // The words and numbers on the patient's page. Run: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { before, clock, howLong, nextLook, sentence, statusNow } from '../src/line.ts'
+import { about, before, beThereAt, clock, dayName, goesOn, howLong, leaveAt, nextLook, sentence, statusNow, turnAt, waitFor } from '../src/line.ts'
 
 const line = (more = {}) => ({
   day: '2027-01-02', inside: 2, minutes: 8, record: [],
@@ -37,4 +37,28 @@ test('the page asks for news more often when your turn is near', () => {
   const far = line({ waiting: Array.from({ length: 20 }, (_, i) => ({ number: i + 3, here: true })) })
   assert.ok(nextLook(far, ticket(22)) > nextLook(far, ticket(4)))
   assert.ok(nextLook(line(), ticket(99)) >= 60_000)
+})
+
+test('the page says when to be at the clinic, and when the turn is', () => {
+  const now = Date.parse('2027-01-02T08:00:00Z')
+  const long = line({ now: '2027-01-02T08:00:00Z', waiting: Array.from({ length: 11 }, (_, i) => ({ number: i + 3, here: true })) })
+  assert.equal(about(turnAt(long, 13, now), 'Africa/Lagos').toLowerCase(), '10:20 am') // 10 people: 80 minutes
+  assert.equal(about(beThereAt(long, 13, now), 'Africa/Lagos').toLowerCase(), '9:50 am')
+  assert.equal(beThereAt(long, 13, now) - leaveAt(long, 13, 30, now), 30 * 60_000)
+})
+
+test('a break counts in full', () => {
+  const paused = line({ now: '2027-01-02T08:00:00Z', pausedUntil: '2027-01-02T10:00:00Z' })
+  assert.equal(waitFor(paused, 2), 120 + 16)
+  assert.equal(leaveAt(paused, 4, 30, 0) / 60_000, 80)
+  assert.equal(goesOn(line({ now: '2027-01-02T10:00:01Z', pausedUntil: '2027-01-02T10:00:00Z' })), null)
+})
+
+test('another day, in plain words', () => {
+  assert.equal(dayName('2027-01-04'), 'Monday 4 January')
+  assert.equal(statusNow(line({ shifted: [7] }), ticket(7)), 'moved')
+  assert.equal(sentence({ kind: 'moved_day', number: null, reason: null, day: '2027-01-04', people: 17 }),
+    'The clinic could not see everybody. 17 people moved to Monday 4 January, in the same order.')
+  assert.equal(sentence({ kind: 'paused', number: null, reason: null, until: '2027-01-02T13:00:00Z' }, 'Africa/Lagos').toLowerCase(),
+    'the clinic has a break. the line goes on at 2:00 pm.')
 })
