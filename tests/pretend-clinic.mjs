@@ -31,6 +31,8 @@ const run = (name, args, who) => (turn = turn.catch(() => {}).then(async () => {
 const clinic = await run('create_clinic', { name: 'Hope Clinic (test)', timezone: process.env.ZONE ?? 'Africa/Lagos' }, 'bisi')
 await db.exec(`update clinics set code = 'hope', gate_code = 'abc123'`)
 await run('open_line', { size: 60, minutes: 8 }, 'bisi')
+// Other clinics for the list. Nobody works there, so they are not open.
+await db.exec(`insert into clinics (name) select unnest(array['Mercy Clinic', 'Peace Health Centre', 'Ade Memorial Clinic', 'Sunrise Women and Children Clinic Ikeja', 'Mercy Clinic', 'Good Shepherd', 'Hope Dental', 'Unity Clinic', 'Zion Clinic'])`)
 
 // A very small stand-in for the sign-in of AWS Amplify. Any password works here, so it must never be used online.
 const accounts = new Map([['bisi@example.com', 'bisi']])

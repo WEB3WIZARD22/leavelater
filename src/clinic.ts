@@ -6,7 +6,7 @@ import { backend } from './useLine'
 let client: ReturnType<typeof createClient> | undefined
 export const sdk = () => (client ??= createClient(backend.url, backend.key))
 
-export type Clinic = { name: string; code: string; gateCode: string; timezone: string }
+export type Clinic = { name: string; code: string; gateCode: string; timezone: string; listed: boolean }
 
 /** A button of the staff. "Busy" means that nothing happened yet, so it is safe to ask again. */
 export async function ask<T>(name: string, body: Record<string, unknown> = {}): Promise<T> {

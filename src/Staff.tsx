@@ -167,7 +167,7 @@ function NameClinic({ onDone }: { onDone: () => void }) {
     <Sheet title="What is the name of your clinic?">
       <form onSubmit={submit}>
         <label>Name<input name="name" minLength={2} maxLength={80} autoComplete="organization" required /></label>
-        <p className="small">Patients see this name on their phones.</p>
+        <p className="small">Patients find this name in the list of clinics.</p>
         <Trouble text={trouble} />
         <button disabled={busy}>Save</button>
       </form>
@@ -371,6 +371,7 @@ function OpenLine({ first, clinic, onLeave, busy, trouble, onOpen }: { first: nu
         <label>How many patients can you see today?<input name="size" type="number" inputMode="numeric" min={Math.max(1, first)} max={300} defaultValue={Math.max(60, first)} required /></label>
         <label>About how many minutes for each patient?<input name="minutes" type="number" inputMode="numeric" min={1} max={120} defaultValue={8} required /></label>
         <p className="small">Every third number is kept for people who come in person.</p>
+        <p className="small">You open a new line each morning. Your clinic’s name, link and poster stay the same.</p>
         <Trouble text={trouble} />
         <button disabled={busy}>{busy ? 'Opening…' : 'Open the line'}</button>
       </form>
@@ -444,6 +445,8 @@ function Move({ number, busy, trouble, onMove, onClose }: {
 
 function Share({ clinic }: { clinic: Clinic }) {
   const [copied, setCopied] = useState(false)
+  const [listed, setListed] = useState(clinic.listed)
+  const { busy, trouble, submit } = useForm(async () => { setListed((await ask<Clinic>('show_in_list', { show: !listed })).listed) })
   const { line } = links(clinic)
   const text = `${clinic.name}: take your number at home and come when your turn is near. ${line}`
   return (
@@ -456,6 +459,11 @@ function Share({ clinic }: { clinic: Clinic }) {
         <button className="second" onClick={() => void navigator.clipboard.writeText(line).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy the link'}</button>
         <a className="button second" href="/staff/poster">Print the gate poster</a>
       </div>
+      <form onSubmit={submit}>
+        <p>{listed ? 'Patients can find your clinic in the list on our website.' : 'Your clinic is hidden. Patients need your link or code.'}</p>
+        <Trouble text={trouble} />
+        <button className="plain" disabled={busy}>{listed ? 'Hide my clinic from the list' : 'Show my clinic in the list'}</button>
+      </form>
     </section>
   )
 }

@@ -161,7 +161,15 @@ select { min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); 
 .sheet h1 { font-size: 2rem; }
 .sheet > button, .sheet > .button, .sheet form > button { width: 100%; }
 .links { display: grid; justify-items: start; }
-.known { display: grid; gap: .5rem; width: 100%; }
+.clinic-list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; border-top: 2px dashed #16231f55; }
+.clinic-list li { border-bottom: 2px dashed #16231f55; }
+.clinic-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-items: center; min-height: 4rem; padding: .625rem 0; line-height: 1.3; text-decoration: none; }
+.clinic-list b { font-size: 1.25rem; overflow-wrap: anywhere; }
+.clinic-list b small { font-size: 1rem; font-weight: 500; white-space: nowrap; }
+.clinic-list span { grid-row: 2; font-size: 1rem; }
+.clinic-list .open span { color: #0b5d52; font-weight: 650; }
+.clinic-list a::after { content: '›'; grid-row: 1 / 3; grid-column: 2; font-size: 2rem; line-height: 1; font-weight: 600; }
+@media (hover: hover) { .clinic-list a:hover b { text-decoration: underline; text-underline-offset: .2em; } }
 .other { display: grid; gap: .75rem; justify-items: start; width: 100%; padding-top: 1.5rem; border-top: 2px dashed #16231f55; }
 .other button { width: 100%; }
 form { display: grid; gap: 1.5rem; width: 100%; justify-items: start; }

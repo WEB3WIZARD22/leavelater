@@ -103,7 +103,8 @@ On the pages we read, we found none of the first three points below:
 11. **Another day:** if the clinic can't see everybody, all people who wait move together. They keep their order and their
     secret code, and they go first on the new day. Everybody sees it in the record.
 
-Rules 9 to 11 come from our first tester (2 January 2027).
+Rules 9 to 11 come from our first tester (2 January 2027). So does the list of clinics: a patient chooses the clinic by its
+name and needs no code. A clinic can hide itself from the list.
 
 ## The honest line
 

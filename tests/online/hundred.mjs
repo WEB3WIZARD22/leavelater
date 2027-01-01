@@ -62,6 +62,11 @@ for (const [name, body] of [['desk_checks', {}], ['move_day', { to_day: '2027-03
 }
 const later = await call('my_next_day', { clinic_code: code, phone: phones[0] })
 check(later.status === 200 && later.body === null, 'no new day for somebody who was not moved')
+const list = await call('list_clinics', {})
+check(list.status === 200 && list.body.some((c) => c.code === code && c.state === 'open' && c.waiting === 100), 'the clinic is in the list: open, 100 people waiting')
+check(list.body.every((c) => Object.keys(c).join() === 'name,code,state,waiting'), 'the list has only the name, the code and the state')
+const hide = await call('show_in_list', { show: false })
+check(hide.status === 401 || hide.status === 403, `a stranger can't hide a clinic (${hide.status})`)
 for (const table of ['clinics', 'lines', 'tickets', 'records']) {
   const read = await fetch(`${url}/rest/${table}?limit=1`, { headers })
   check(read.status === 401, `a stranger can't read the table "${table}" (${read.status})`)

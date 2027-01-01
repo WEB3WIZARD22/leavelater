@@ -16,8 +16,8 @@ in [PRD.md](PRD.md).
 
 ## How it works
 
-1. The receptionist opens the line in the morning and shares a link.
-2. Patients press **Get my number** at home. They give no name and no phone number.
+1. The receptionist opens the line in the morning.
+2. Patients choose the clinic from a list, or open its link, and press **Get my number** at home. They give no name and no phone number.
 3. The phone says when to be at the clinic and when to leave home. It looks at the people before you, the speed of the
    line today and your trip.
 4. At the gate, you scan a code. Only people who are really there are called.

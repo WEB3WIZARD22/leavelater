@@ -184,6 +184,25 @@ test('"I can’t come on that day": the place is free for the next person', asyn
   assert.deepEqual((await line()).waiting.map((w) => w.number), [2])
 })
 
+test('the list of clinics: open ones first, and a clinic can hide itself', async () => {
+  const list = () => phone('list_clinics')
+  const other = await stranger('create_clinic', { name: 'A closed clinic', timezone: zone })
+  await take(randomUUID())
+  assert.deepEqual(await list(), [
+    { name: 'Test clinic', code, state: 'open', waiting: 1 }, { name: 'A closed clinic', code: other.code, state: 'closed', waiting: 0 }])
+  await bisi('stop_numbers', { stop: true })
+  assert.equal((await list())[0].state, 'full')
+  assert.ok(!JSON.stringify(await list()).includes(gate))
+  assert.equal((await stranger('show_in_list', { show: false })).listed, false)
+  assert.deepEqual((await list()).map((c) => c.name), ['Test clinic'])
+  assert.equal((await phone('get_line', { clinic_code: other.code })).clinic, 'A closed clinic', 'its link still works')
+  await refuses(phone('show_in_list', { show: false }), 'permission denied')
+  // Nobody used it for a long time.
+  await stranger('show_in_list', { show: true })
+  await db.query(`update clinics set created_at = now() - interval '31 days'`)
+  assert.deepEqual((await list()).map((c) => c.name), ['Test clinic'])
+})
+
 test('another day: wrong days and strangers are refused', async () => {
   await refuses(move(1), 'nobody_is_waiting')
   const id = randomUUID()

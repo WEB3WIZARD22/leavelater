@@ -115,7 +115,7 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
         <div className="face">
           <p className="clinic">{line.clinic}</p>
           {oldSince > 0 && <p className="note" role="status">No internet. This is the line from {clock(new Date(oldSince).toISOString(), line.timezone)}.</p>}
-          {!line.day && <><h1>The line is not open today</h1><p>Please come back when the clinic has opened it.</p></>}
+          {!line.day && <><h1>The line is not open today</h1><p>{line.clinic} opens a new line each morning. Please look again later.</p><a className="button second" href="/number">Choose another clinic</a></>}
           {line.day && !ticket && <NoNumber line={line} gate={gate} busy={busy} onTake={onTake} />}
           {line.day && ticket && status && <MyNumber line={line} ticket={ticket} status={status} trip={trip} leave={leave} onTheWay={onTheWay}>
             {/* What to do comes right after the sentence, so it is never below the screen. */}
