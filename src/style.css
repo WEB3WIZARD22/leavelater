@@ -148,6 +148,9 @@ select { min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); 
 .sheet h1 { font-size: 2rem; }
 .sheet > button, .sheet > .button, .sheet form > button { width: 100%; }
 .links { display: grid; justify-items: start; }
+.known { display: grid; gap: .5rem; width: 100%; }
+.other { display: grid; gap: .75rem; justify-items: start; width: 100%; padding-top: 1.5rem; border-top: 2px dashed #16231f55; }
+.other button { width: 100%; }
 form { display: grid; gap: 1.5rem; width: 100%; justify-items: start; }
 label { display: grid; gap: .5rem; width: 100%; font-weight: 650; }
 input { width: 100%; min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); border-radius: .375rem; background: #fff; color: var(--ink); font: inherit; font-weight: 400; }
@@ -205,7 +208,7 @@ dialog .ticket { background: #ffc93c; }
 .poster li { counter-increment: step; }
 .poster li::before { content: counter(step) '. '; font-weight: 750; }
 .poster .urgent { width: 100%; max-width: none; padding-top: 1.5rem; border-top: 2px solid var(--ink); font-weight: 650; text-align: center; }
-@media print { .poster nav { display: none; } body { background: #fff; } .poster { padding: 0; } .poster article { max-width: none; margin: 0; gap: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1rem solid #0b5d52; font-size: 1.375rem; break-inside: avoid; } .poster article::after { content: none; } .poster .qr { width: 13.5cm; margin-block: -.5cm; } .poster h1 { font-size: 3rem; white-space: nowrap; } .poster .urgent { padding-top: 1rem; font-size: 1.1875rem; } @page { margin: 1cm; } }
+@media print { .poster nav { display: none; } body { background: #fff; } .poster { padding: 0; } .poster article { max-width: none; margin: 0; gap: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1rem solid #0b5d52; font-size: 1.375rem; break-inside: avoid; } .poster article::after { content: none; } .poster .qr { width: 12cm; margin-block: -.5cm; } .poster h1 { font-size: 3rem; white-space: nowrap; } .poster .urgent { padding-top: 1rem; font-size: 1.1875rem; } @page { margin: 1cm; } }
 
 /* The demo */
 .demo-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: none; padding: 0 1.25rem; background: #16231f; color: #fff; font-size: 1rem; }
@@ -239,7 +242,11 @@ dialog .ticket { background: #ffc93c; }
 .say { display: grid; gap: 1.5rem; justify-items: start; align-content: start; }
 .hero h1 span { display: block; }
 .hero .button { background: #ffc93c; color: #16231f; }
-.hero .button + .small { margin-top: -.75rem; }
+.doors { display: grid; gap: .75rem; width: 100%; max-width: 30rem; }
+.doors .button { justify-items: start; gap: .125rem; padding: .875rem 1.25rem; font-size: 1.3125rem; line-height: 1.3; text-align: left; }
+.doors .button span { font-size: 1rem; font-weight: 500; }
+.hero .button.second { background: none; color: #fff; }
+.hero .say > .text-link { margin-top: -.75rem; }
 .hero .ticket, .roll { width: 100%; max-width: 24rem; justify-self: center; }
 .hero .ticket { padding-bottom: 0; -webkit-mask: none; mask: none; clip-path: none; }
 .shown { overflow-x: clip; display: grid; gap: 2.5rem; padding-bottom: 4rem; background: var(--counter); }
@@ -273,6 +280,7 @@ figcaption { margin-top: 1rem; font-size: 1rem; text-align: center; }
   .hero { grid-template-columns: minmax(0, 1fr) 24rem; gap: 0 4.5rem; }
   .hero nav { grid-column: 1 / -1; min-height: 6rem; }
   .hero h1 { font-size: 4.625rem; }
+  .doors { grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 36rem; }
   .hero .say { padding-block: 1.5rem 4rem; }
   .hero .say > p:not(.small) { font-size: 1.25rem; text-wrap: balance; }
   .hero .ticket { align-content: space-between; padding-top: 2rem; }

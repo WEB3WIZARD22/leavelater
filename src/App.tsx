@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 
+import { Find } from './Find'
 import { Home } from './Home'
 import { Message, Patient } from './Patient'
 
@@ -15,6 +16,7 @@ export function App() {
   const staff = /^\/staff(?:\/(poster|password))?$/.exec(path)
   if (staff) return <Suspense fallback={<Message title="Opening…" />}><Staff page={staff[1] ?? 'desk'} /></Suspense>
   if (path === '/demo') return <Suspense fallback={<Message title="Opening…" />}><Demo /></Suspense>
+  if (path === '/number') return <Find />
   if (path === '') return <Home />
   return <Message title="This page does not exist"><a className="button" href="/">Go to the front page</a></Message>
 }

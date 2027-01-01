@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { call } from './call'
 import { moveOf, problem, type Line } from './line'
 import { Message, TheRecord } from './Patient'
 import { Poster } from './Poster'
 import { ask, enter, forgot, links, newPassword, sdk, signedIn, type Clinic } from './clinic'
+import { readable } from './code'
+import { Sheet, Trouble, useForm } from './Sheet'
 import { Strip, type Row } from './Strip'
 import { backend, reasonOf } from './useLine'
 
@@ -51,9 +53,11 @@ function SignIn({ onDone }: { onDone: () => void }) {
         <Trouble text={trouble} />
         <button disabled={busy}>{busy ? 'One moment…' : fresh ? 'Make my free account' : 'Sign in'}</button>
       </form>
-      <div className="links">
-        {!fresh && <button className="plain" onClick={() => setLost(true)}>I forgot my password</button>}
-        <button className="plain" onClick={() => setFresh(!fresh)}>{fresh ? 'I already have an account' : 'My clinic is new here'}</button>
+      {!fresh && <button className="plain" onClick={() => setLost(true)}>I forgot my password</button>}
+      <div className="other">
+        <p><b>{fresh ? 'Do you have an account?' : 'Is your clinic new here?'}</b></p>
+        <button className="second" onClick={() => setFresh(!fresh)}>{fresh ? 'Sign in' : 'Make a free account'}</button>
+        <p className="small">Patients don’t need an account. <a className="together" href="/number">I’m a patient</a></p>
       </div>
     </Sheet>
   )
@@ -346,6 +350,7 @@ function Share({ clinic }: { clinic: Clinic }) {
     <section>
       <h2>Tell your patients</h2>
       <p className="address">{line.replace(/^https?:\/\//, '')}</p>
+      <p>Clinic code: <b className="together">{readable(clinic.code)}</b></p>
       <div className="actions">
         <a className="button" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
         <button className="second" onClick={() => void navigator.clipboard.writeText(line).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy the link'}</button>
@@ -365,30 +370,4 @@ function Box({ children, onClose }: { children: ReactNode; onClose: () => void }
   const box = useRef<HTMLDialogElement>(null)
   useEffect(() => { box.current?.showModal() }, [])
   return <dialog ref={box} onClose={onClose}>{children}</dialog>
-}
-
-function Sheet({ title, above, children }: { title: string; above?: string; children: ReactNode }) {
-  useEffect(() => { document.title = `${title} · LeaveLater` })
-  return (
-    <div className="page is-new sheet-page">
-      <a className="text-link" href="/"><b>LeaveLater</b></a>
-      <main className="sheet"><div className="stub" aria-hidden="true"><span>First in line</span><b>1</b></div>{above && <p className="clinic">{above}</p>}<h1>{title}</h1>{children}</main>
-    </div>
-  )
-}
-
-const Trouble = ({ text }: { text: string }) => (text ? <p className="trouble" role="alert">{text}</p> : null)
-
-function useForm(send: (form: FormData) => Promise<string | void>) {
-  const [busy, setBusy] = useState(false)
-  const [trouble, setTrouble] = useState('')
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    setBusy(true)
-    setTrouble('')
-    try { setTrouble((await send(new FormData(event.currentTarget))) ?? '') } catch (error) { setTrouble(problem(reasonOf(error))) }
-    setBusy(false)
-  }
-  return { busy, trouble, submit }
 }

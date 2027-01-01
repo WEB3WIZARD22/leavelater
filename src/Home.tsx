@@ -32,12 +32,15 @@ export function Home() {
   return (
     <div className="home">
       <header className="wide hero">
-        <nav><b>LeaveLater</b><a href="/staff">For clinics</a></nav>
+        <nav><b>LeaveLater</b></nav>
         <div className="say">
           <h1>Wait at home. <span>Nobody jumps the line in secret.</span></h1>
           <p>Take a clinic number on your phone. Leave when your turn is near.</p>
-          <a className="button big" href="/demo">Try a busy morning</a>
-          <p className="small">One minute. No account.</p>
+          <div className="doors">
+            <a className="button" href="/number">I’m a patient<span>Get a number. No account.</span></a>
+            <a className="button second" href="/staff">I work at a clinic<span>Open a line. Free account.</span></a>
+          </div>
+          <a className="text-link" href="/demo">New here? See a one-minute example</a>
         </div>
         <div className="ticket" aria-hidden="true"><span>Your number</span><strong>14</strong><span>Leave home at about 9:10 am</span></div>
       </header>
@@ -58,7 +61,7 @@ export function Home() {
         <section className="wide how">
           <h2>How it works</h2>
           <ol className="steps">
-            <li><b>Take a number at home</b><span>Open the clinic’s link. No name, no phone number.</span></li>
+            <li><b>Take a number at home</b><span>Open the clinic’s link, or type its code. No account, no name.</span></li>
             <li><b>Leave when your phone says so</b><span>It knows how fast the line moves today.</span></li>
             <li><b>Scan the code at the gate</b><span>If somebody is absent, the next person goes in.</span></li>
           </ol>

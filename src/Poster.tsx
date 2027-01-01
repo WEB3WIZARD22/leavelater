@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { renderSVG } from 'uqr'
 
+import { readable } from './code'
 import { links, type Clinic } from './clinic'
 
 /** One page for the gate. The same code works for people with a number and for people without one. */
@@ -18,6 +19,7 @@ export function Poster({ clinic }: { clinic: Clinic }) {
           <li><b>Point your camera</b> at the code.</li>
           <li><b>See your number</b> and who is inside.</li>
         </ol>
+        <p><b>No camera?</b> Open {location.host} and type the clinic code <b className="together">{readable(clinic.code)}</b></p>
         <p><b>No phone?</b> Ask for a number at the desk. Some numbers are kept for you.</p>
         </div>
         <p className="urgent">In an emergency, don’t wait. Go straight to the emergency ward.</p>
