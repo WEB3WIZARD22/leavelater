@@ -271,6 +271,16 @@ test('a clinic that has not opened today gives no numbers', async () => {
   await refuses(phone('take_number', 'nothing', randomUUID()), 'no_such_clinic')
 })
 
+test('the speed of the line is measured after 3 visits', async () => {
+  const p = await people(5)
+  for (const id of Object.values(p)) await arrive(id)
+  await next(); await next(); await next()
+  assert.equal((await line()).pace, null)
+  await next()
+  await db.query("update tickets set called_at = done_at - (number || ' minutes')::interval where status = 'done'") // 1, 2 and 4
+  assert.equal((await line()).pace, 2)
+})
+
 test('a whole busy day keeps the order honest', async () => {
   await db.close(); db = await blank.clone()
   const clinic = await bisi('create_clinic', 'Busy clinic', 'Africa/Lagos'); code = clinic.code; gate = clinic.gateCode

@@ -17,6 +17,8 @@ export type Line = {
   seen: number
   moved: number
   record: Entry[]
+  calledAt?: string | null // since when the person inside is there
+  pace?: number | null // how many minutes a visit really takes today
   now: string
 }
 export type Ticket = { number: number; status: 'home' | 'here' | 'inside' | 'done' | 'closed' | 'returned'; missed: number }
@@ -25,6 +27,32 @@ export type Ticket = { number: number; status: 'home' | 'here' | 'inside' | 'don
 export function before(line: Line, number: number): number {
   const place = line.waiting.findIndex((w) => w.number === number)
   return place < 0 ? 0 : place
+}
+
+/** How many of the people before this number are at the clinic already. */
+export const hereBefore = (line: Line, number: number): number =>
+  line.waiting.slice(0, before(line, number)).filter((w) => w.here).length
+
+/** Minutes for one visit: measured today, or the clinic's own guess. A strange day can't make the page promise nonsense. */
+export function minutesEach(line: Line): number {
+  if (!line.pace) return line.minutes
+  return Math.min(Math.max(line.pace, line.minutes / 3, 1), line.minutes * 3)
+}
+
+/** Minutes until `people` more visits are over, and the one that goes on now. */
+export function waitFor(line: Line, people: number): number {
+  const each = minutesEach(line)
+  const spent = line.inside !== null && line.calledAt ? (Date.parse(line.now) - Date.parse(line.calledAt)) / 60_000 : each
+  return people * each + Math.max(0, each - spent)
+}
+
+/**
+ * When to leave home, in milliseconds. Some people before you may not come, and then the line is faster.
+ * So we count only three quarters of the wait and add 10 spare minutes.
+ */
+export function leaveAt(line: Line, number: number, trip: number, now: number): number {
+  const wait = waitFor(line, before(line, number))
+  return now + (wait * 0.75 - trip - 10) * 60_000
 }
 
 /** The public line is newer than what the phone remembers about its own number, so it wins. */

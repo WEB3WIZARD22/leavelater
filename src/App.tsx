@@ -1,9 +1,11 @@
 import { lazy, Suspense } from 'react'
 
+import { Home } from './Home'
 import { Message, Patient } from './Patient'
 
 // Patients never download the part for the staff.
 const Staff = lazy(() => import('./Staff'))
+const Demo = lazy(() => import('./Demo'))
 
 /** The address decides which screen opens. /c/abc12345 is the line of one clinic. */
 export function App() {
@@ -13,10 +15,7 @@ export function App() {
   if (path === '/staff' || path === '/staff/poster') {
     return <Suspense fallback={<Message title="Opening…" />}><Staff poster={path.endsWith('poster')} /></Suspense>
   }
-  return (
-    <Message title="LeaveLater">
-      <p>An honest waiting line for clinics. We are still building it.</p>
-      <a className="button" href="/staff">Open a line for my clinic</a>
-    </Message>
-  )
+  if (path === '/demo') return <Suspense fallback={<Message title="Opening…" />}><Demo /></Suspense>
+  if (path === '') return <Home />
+  return <Message title="This page does not exist"><a className="button" href="/">Go to the front page</a></Message>
 }

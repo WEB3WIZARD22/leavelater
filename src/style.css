@@ -110,3 +110,37 @@ dialog .ticket { background: #ffc93c; }
 .poster .qr svg { display: block; width: 100%; height: auto; }
 .poster ol { margin: 0; padding-left: 1.5rem; text-align: left; }
 @media print { .poster nav { display: none; } body { background: #fff; } @page { margin: 1.5cm; } }
+
+.is-leave { --field: #b23a0e; }
+.trip { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+select { min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); border-radius: .375rem; background: #fff; color: var(--ink); font: inherit; font-weight: 650; }
+
+/* The demo */
+.demo-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; max-width: none; padding: .625rem max(5vw, 1.125rem); background: #ffc93c; color: #16231f; font-size: .9375rem; }
+.demo-bar b { margin-right: .5rem; font-variant-numeric: tabular-nums; }
+.tell { display: grid; gap: .875rem; width: 100%; max-width: 34rem; padding: 1rem; background: var(--paper); color: #16231f; border-radius: .375rem; }
+.tell button, .tell .button { background: #16231f; color: #fff; justify-self: start; }
+.tell .second { background: #fff; color: #16231f; border-color: #16231f; }
+
+/* The front page */
+.hero > div:first-child { display: grid; gap: 1.125rem; }
+.hero .ticket { margin: 1rem 0 0; rotate: -3deg; }
+.hero .second { background: none; color: #fff; border-color: #fff; }
+.button.big { min-height: 3.5rem; font-size: 1.1875rem; }
+.home main { gap: 0; }
+.home section { gap: 1rem; padding-block: 2.5rem; }
+.steps { display: grid; gap: 1.25rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { display: grid; gap: .25rem; }
+.steps b { font-size: 1.1875rem; }
+.honest { background: #ffc93c; }
+.plain-list { display: grid; gap: .625rem; margin: 0; padding-left: 1.25rem; }
+.last { background: #16231f; color: #fff; }
+.last .button { background: #ffc93c; color: #16231f; }
+@media (min-width: 60rem) {
+  .hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: 4rem; padding-block: 4.5rem; }
+  .hero > * { max-width: none; }
+  .hero h1 { font-size: 3.5rem; }
+  .hero .ticket { justify-self: center; }
+  .home section > * { max-width: 62rem; }
+  .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; }
+}

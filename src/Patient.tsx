@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { before, clock, howLong, people, problem, sentence, statusNow, type Line, type Ticket } from './line'
+import {
+  before, clock, hereBefore, howLong, leaveAt, people, problem, sentence, statusNow, type Line, type Ticket, waitFor,
+} from './line'
+import { recall, remember } from './phone'
 import { reasonOf, useLine } from './useLine'
 
 /** The page behind the clinic's link. With "#gate-…" in the address, the person has just scanned the poster. */
@@ -48,14 +51,40 @@ export function Patient({ code }: { code: string }) {
       : <Message title="Opening the line…" />
   }
 
+  return <PatientView line={line} ticket={ticket} busy={busy} trouble={trouble} gate={gate}
+    oldSince={offline ? at : 0} onTake={() => void act('take_number')} onGiveBack={() => void act('give_back')} />
+}
+
+type View = {
+  line: Line
+  ticket: Ticket | null
+  busy?: boolean
+  trouble?: string
+  gate?: string
+  oldSince?: number // not 0: there is no internet, and the line is from this time
+  onTake: () => void
+  onGiveBack?: () => void
+  onTheWay?: string // the demo knows that the visitor has left home
+  children?: ReactNode // extra buttons, used by the demo
+}
+
+/** What the patient sees. The demo uses the same screen. */
+export function PatientView({ line, ticket, busy = false, trouble, gate = '', oldSince = 0, onTake, onGiveBack, onTheWay, children }: View) {
+  const [trip, setTrip] = useState(() => Number(recall('trip')) || 0)
+  const status = line.day && ticket ? statusNow(line, ticket) : null
+  const now = Date.parse(line.now)
+  const leave = status === 'home' && ticket && trip ? leaveAt(line, ticket.number, trip, now) : null
+  const look = status === 'home' && leave !== null && leave <= now ? 'leave' : status ?? 'new'
   return (
-    <div className={`page is-${status ?? 'new'}`}>
+    <div className={`page is-${look}`}>
       <header className="band top">
         <p className="clinic">{line.clinic}</p>
-        {offline && <p className="note" role="status">No internet. This is the line from {clock(new Date(at).toISOString(), line.timezone)}.</p>}
+        {oldSince > 0 && <p className="note" role="status">No internet. This is the line from {clock(new Date(oldSince).toISOString(), line.timezone)}.</p>}
         {!line.day && <><h1>The line is not open today</h1><p>Please come back when the clinic has opened it.</p></>}
-        {line.day && !ticket && <NoNumber line={line} gate={gate} busy={busy} onTake={() => void act('take_number')} />}
-        {line.day && ticket && status && <MyNumber line={line} ticket={ticket} status={status} />}
+        {line.day && !ticket && <NoNumber line={line} gate={gate} busy={busy} onTake={onTake} />}
+        {line.day && ticket && status && <MyNumber line={line} ticket={ticket} status={status} leave={leave} onTheWay={onTheWay} />}
+        {status === 'home' && !onTheWay && <Trip trip={trip} onChange={(minutes) => { remember('trip', String(minutes)); setTrip(minutes) }} />}
+        {children}
         {trouble && <p className="trouble" role="alert">{trouble}</p>}
       </header>
 
@@ -63,11 +92,26 @@ export function Patient({ code }: { code: string }) {
         <main className="band">
           <TheLine line={line} mine={status === 'home' || status === 'here' || status === 'inside' ? ticket!.number : null} />
           <TheRecord line={line} />
-          {ticket && (status === 'home' || status === 'here') && <GiveBack busy={busy} onGiveBack={() => void act('give_back')} />}
+          {onGiveBack && ticket && (status === 'home' || status === 'here') && <GiveBack busy={busy} onGiveBack={onGiveBack} />}
           <p className="small">LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</p>
         </main>
       )}
     </div>
+  )
+}
+
+const trips = [10, 20, 30, 45, 60, 90, 120]
+
+/** The time of the trip stays on the phone. We never ask where somebody lives. */
+function Trip({ trip, onChange }: { trip: number; onChange: (minutes: number) => void }) {
+  return (
+    <label className="trip">
+      My trip to the clinic takes
+      <select value={trip || ''} onChange={(event) => onChange(Number(event.target.value))}>
+        <option value="" disabled>choose</option>
+        {trips.map((minutes) => <option key={minutes} value={minutes}>{howLong(minutes)}</option>)}
+      </select>
+    </label>
   )
 }
 
@@ -80,28 +124,38 @@ function NoNumber({ line, gate, busy, onTake }: { line: Line; gate: string; busy
   return (
     <>
       <h1>{gate ? 'Welcome. Take your number first.' : 'Wait at home, not at the clinic'}</h1>
-      <p>{count === 0 ? 'Nobody is waiting yet.' : `${people(count)} in the line. About ${howLong(count * line.minutes)} if you join now.`}</p>
+      <p>{count === 0 ? 'Nobody is waiting yet.' : `${people(count)} in the line. About ${howLong(waitFor(line, count))} if you join now.`}</p>
       <button className="big" disabled={busy} onClick={onTake}>{busy ? 'Getting your number…' : 'Get my number'}</button>
       <p className="small">No account, no name and no phone number.</p>
     </>
   )
 }
 
-function MyNumber({ line, ticket, status }: { line: Line; ticket: Ticket; status: Ticket['status'] }) {
+function MyNumber({ line, ticket, status, leave, onTheWay }: {
+  line: Line; ticket: Ticket; status: Ticket['status']; leave: number | null; onTheWay?: string
+}) {
   const ahead = before(line, ticket.number)
-  const wait = howLong(ahead * line.minutes)
+  const here = hereBefore(line, ticket.number)
+  const wait = howLong(waitFor(line, ahead))
+  const now = Date.parse(line.now)
   const move = line.record.find((r) => r.number === ticket.number && (r.kind === 'back' || r.kind === 'forward' || r.kind === 'missed'))
   const [title, text] = {
-    home: [ahead === 0 ? 'You are next' : `${people(ahead)} before you`,
-      ahead === 0 ? 'Please be at the clinic now. Scan the code at the gate when you arrive.'
-        : `About ${wait}. Scan the code at the gate when you arrive, because only people who are there are called.`],
-    here: [ahead === 0 ? 'You are next' : `${people(ahead)} before you`,
-      ahead === 0 ? 'The clinic knows that you are here. Stay near the door.' : `About ${wait}. The clinic knows that you are here.`],
+    home: onTheWay ? ['You are on your way', onTheWay] : leave === null
+      ? [ahead === 0 ? 'You are next' : `${people(ahead)} before you`,
+        `${ahead === 0 ? 'Please be at the clinic now.' : `About ${wait}.`} Say how long your trip takes, and we tell you when to leave.`]
+      : leave <= now
+        ? ['Leave home now', `${ahead === 0 ? 'You are next.' : `${people(ahead)} before you, about ${wait}.`} Scan the code at the gate when you arrive.`]
+        : [`Leave home at about ${clock(new Date(Math.round(leave / 300_000) * 300_000).toISOString(), line.timezone)}`,
+          `${people(ahead)} before you, about ${wait}. This time can change, so keep this page open or look again.`],
+    here: [here === 0 ? 'You are next' : `${people(here)} before you`,
+      `${here === 0 ? 'The clinic knows that you are here. Stay near the door.' : `About ${howLong(waitFor(line, here))}. The clinic knows that you are here.`}${
+        ahead > here ? ` ${people(ahead - here)} with an earlier place ${ahead - here === 1 ? 'is' : 'are'} not here yet.` : ''}`],
     inside: ['It’s your turn', 'Please go in now.'],
     done: ['You were seen today', 'Your number is used. We wish you good health.'],
     closed: ['Your number is closed', 'It was called twice and you were not there. If you are at the clinic, please ask at the desk.'],
     returned: ['You gave your number back', 'Somebody else is seen sooner. Thank you.'],
   }[status]
+  useEffect(() => { document.title = `${title} · LeaveLater` })
   return (
     <div className="mine" aria-live="polite">
       <div className="ticket">
@@ -164,7 +218,7 @@ function GiveBack({ busy, onGiveBack }: { busy: boolean; onGiveBack: () => void 
   )
 }
 
-export function Message({ title, children }: { title: string; children?: React.ReactNode }) {
+export function Message({ title, children }: { title: string; children?: ReactNode }) {
   return <div className="page is-new"><header className="band top"><h1>{title}</h1>{children}</header></div>
 }
 
