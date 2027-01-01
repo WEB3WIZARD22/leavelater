@@ -257,15 +257,21 @@ dialog .ticket { background: #ffc93c; }
 .stamp.on { opacity: 1; scale: 1; }
 .stamp time { display: block; font-size: 1.375rem; font-weight: 800; }
 .home h2 { font-size: 1.875rem; }
-.how { gap: 2.5rem; padding-block: 4rem; }
+.how { gap: 0; padding-block: 2.5rem; }
+.how details + details { border-top: 2px dashed #16231f55; }
+.how summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4.5rem; list-style: none; }
+.how summary::-webkit-details-marker { display: none; }
+.how summary h2 { font-size: 1.5rem; }
+.how summary::after { content: '+'; flex: none; width: 1.5rem; color: #0b5d52; font-size: 2.25rem; line-height: 1; font-weight: 700; text-align: center; }
+.how details[open] summary::after { content: '–'; }
+.how details > :not(summary) { margin-block: .75rem 2rem; }
 .steps { display: grid; gap: 2.5rem; width: 100%; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .steps li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0 .5rem; counter-increment: step; }
 .steps li::before { content: counter(step); grid-row: span 2; color: #0b5d52; font-size: 4rem; line-height: .9; font-weight: 800; }
 
 .steps span { text-wrap: pretty; }
 .steps b { text-wrap: balance; font-size: 1.25rem; line-height: 1.25; }
-.how details { max-width: 34rem; margin-top: -1.5rem; }
-.how details ul { gap: .5rem; margin: 0; padding: .5rem 0 0 1.25rem; }
+.how ul { display: grid; gap: .5rem; max-width: 34rem; padding: 0 0 0 1.25rem; }
 .clinics { gap: 2.5rem; padding-block: 4rem; background: var(--counter); }
 figure { display: none; margin: 0; }
 figcaption { margin-top: 1rem; font-size: 1rem; text-align: center; }
@@ -290,8 +296,9 @@ figcaption { margin-top: 1rem; font-size: 1rem; text-align: center; }
   .shown .say { padding-top: 6rem; }
   .roll { order: 0; }
   .home h2 { font-size: 2.5rem; }
-  .how { gap: 4rem; padding-block: 6rem; }
-  .how details { margin-top: -3rem; }
+  .how { padding-block: 4rem; }
+  .how summary { min-height: 5.5rem; }
+  .how summary h2 { font-size: 2rem; }
   .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4rem; }
   .steps li { grid-template-columns: minmax(0, 1fr); gap: .5rem; align-content: start; }
   .steps li::before { grid-row: auto; margin-bottom: .5rem; font-size: 5rem; }

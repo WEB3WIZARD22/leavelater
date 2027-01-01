@@ -59,16 +59,21 @@ export function Home() {
         </section>
 
         <section className="wide how">
-          <h2>How it works</h2>
-          <ol className="steps">
-            <li><b>Take a number at home</b><span>Open the clinic’s link, or type its code. No account, no name.</span></li>
-            <li><b>Leave when your phone says so</b><span>It knows how fast the line moves today.</span></li>
-            <li><b>Scan the code at the gate</b><span>If somebody is absent, the next person goes in.</span></li>
-          </ol>
-          <p><b>No smartphone?</b> Every third number is kept for people who come in person.</p>
           <details>
-            <summary>What we can’t promise</summary>
-            <ul className="opened">
+            <summary><h2>How it works</h2></summary>
+            <ol className="steps">
+              <li><b>Take a number at home</b><span>Open the clinic’s link, or type its code. No account, no name.</span></li>
+              <li><b>Leave when your phone says so</b><span>It knows how fast the line moves today.</span></li>
+              <li><b>Scan the code at the gate</b><span>If somebody is absent, the next person goes in.</span></li>
+            </ol>
+          </details>
+          <details>
+            <summary><h2>No smartphone?</h2></summary>
+            <p>Come to the clinic and ask for a number at the desk. Every third number is kept for people who come in person.</p>
+          </details>
+          <details>
+            <summary><h2>What we can’t promise</h2></summary>
+            <ul>
               <li>Staff can still let somebody into the room without the app. But then the number on your phone doesn’t match, and you can ask.</li>
               <li>The time to leave is a guess. It gets better during the day.</li>
             </ul>
