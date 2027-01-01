@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { Logo } from './Logo'
 import { Strip, type Row } from './Strip'
 
 const line: Row[] = [
@@ -32,7 +33,7 @@ export function Home() {
   return (
     <div className="home">
       <header className="wide hero">
-        <nav><b>LeaveLater</b></nav>
+        <nav><Logo /></nav>
         <div className="say">
           <h1>Wait at home. <span>Nobody jumps the line in secret.</span></h1>
           <p>Take a clinic number on your phone. Leave when your turn is near.</p>

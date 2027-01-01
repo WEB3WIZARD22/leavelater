@@ -1,3 +1,5 @@
+<img src="public/icon.svg" width="96" alt="LeaveLater logo: a house that is also a queue ticket, with clock hands">
+
 # LeaveLater
 
 **An honest waiting line for clinics.** You take a number at home, you leave when your turn is near, and nobody can jump

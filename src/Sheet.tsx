@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
+import { Logo } from './Logo'
 import { problem } from './line'
 import { reasonOf } from './useLine'
 
@@ -8,7 +9,7 @@ export function Sheet({ title, above, stub = ['First in line', '1'], children }:
   useEffect(() => { document.title = `${title} · LeaveLater` })
   return (
     <div className="page is-new sheet-page">
-      <a className="text-link" href="/"><b>LeaveLater</b></a>
+      <Logo href="/" />
       <main className="sheet"><div className="stub" aria-hidden="true"><span>{stub[0]}</span><b>{stub[1]}</b></div>{above && <p className="clinic">{above}</p>}<h1>{title}</h1>{children}</main>
     </div>
   )

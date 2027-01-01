@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { renderSVG } from 'uqr'
 
+import { Logo } from './Logo'
 import { readable } from './code'
 import { links, type Clinic } from './clinic'
 
@@ -11,7 +12,7 @@ export function Poster({ clinic }: { clinic: Clinic }) {
   return (
     <div className="poster">
       <nav><a className="text-link" href="/staff">Back to the line</a><button onClick={() => print()}>Print</button></nav>
-      <article>
+      <article className={clinic.name.length > 32 ? 'long' : undefined}>
         <div className="sign"><p className="name">{clinic.name}</p><h1><span className="together">Are you here?</span> <span className="together">Scan this.</span></h1></div>
         <div className="qr" role="img" aria-label="Code for the gate" dangerouslySetInnerHTML={{ __html: renderSVG(gate, { border: 2 }) }} />
         <div className="steps-here">
@@ -23,6 +24,7 @@ export function Poster({ clinic }: { clinic: Clinic }) {
         <p><b>No phone?</b> Ask for a number at the desk. Some numbers are kept for you.</p>
         </div>
         <p className="urgent">In an emergency, don’t wait. Go straight to the emergency ward.</p>
+        <Logo />
       </article>
     </div>
   )

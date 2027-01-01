@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   before, clock, hereBefore, howLong, leaveAt, people, problem, sentence, statusNow, type Line, type Ticket, waitFor,
 } from './line'
+import { Logo } from './Logo'
 import { areOn, canAsk, news, send, turnOn } from './messages'
 import { recall, remember } from './phone'
 import { Strip, rowsOf } from './Strip'
@@ -101,6 +102,7 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
   return (
     <div className={`page is-${look} ${alone ? 'alone' : 'split'}${waiting ? ' joined' : ''}`}>
       <header className="band top">
+        <Logo />
         <div className="face">
           <p className="clinic">{line.clinic}</p>
           {oldSince > 0 && <p className="note" role="status">No internet. This is the line from {clock(new Date(oldSince).toISOString(), line.timezone)}.</p>}
@@ -258,7 +260,7 @@ function GiveBack({ busy, onGiveBack }: { busy: boolean; onGiveBack: () => void 
 }
 
 export function Message({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="page is-new alone"><header className="band top"><div className="face"><h1>{title}</h1>{children}</div></header></div>
+  return <div className="page is-new alone"><header className="band top"><Logo href="/" /><div className="face"><h1>{title}</h1>{children}</div></header></div>
 }
 
 function gateFromAddress(): string {

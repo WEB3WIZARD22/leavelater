@@ -5,6 +5,7 @@ import { moveOf, problem, type Line } from './line'
 import { Message, TheRecord } from './Patient'
 import { Poster } from './Poster'
 import { ask, enter, forgot, leave, links, newPassword, signedIn, type Clinic } from './clinic'
+import { Logo } from './Logo'
 import { readable } from './code'
 import { Sheet, Trouble, useForm } from './Sheet'
 import { Strip, type Row } from './Strip'
@@ -235,8 +236,9 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   return (
     <div className={`page is-desk${busy ? ' is-busy' : ''}`}>
       <header className="wide top desk">
-        <div className="who"><p className="clinic">{clinic.name}</p><LogOut onLeave={onLeave} /></div>
+        <div className="who"><Logo /><LogOut onLeave={onLeave} /></div>
         <div>
+          <p className="clinic">{clinic.name}</p>
           {offline && <p className="note" role="status">No internet. This line may be old.</p>}
           <p aria-live="polite" className="now">{line.inside === null ? 'Nobody is inside' : <>Inside now <strong>{line.inside}</strong></>}</p>
         </div>
