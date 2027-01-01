@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react'
 
 import { clock, howLong, leaveAt, statusNow } from './line'
-import { arrive, asLine, asTicket, newMorning, pass, takeNumber } from './morning'
+import { arrive, asLine, asTicket, newMorning, pass, takeNumber, type Morning } from './morning'
 import { PatientView } from './Patient'
 import { recall, remember } from './phone'
 
 // Milliseconds for one minute of the morning. Slow until the line changes, then faster: nobody likes to wait, also not here.
 const SLOW = 480, FAST = 190
 
-/** On a small phone the message could be below the screen, and the clock has stopped for it. */
-const intoView = (box: HTMLElement | null) => box?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-const toTheLine = (box: HTMLElement | null) => box?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-const toTheTop = () => scrollTo({ top: 0, behavior: 'smooth' })
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const glide = (top: number) => scrollTo({ top, behavior: calm() ? 'instant' : 'smooth' })
+const changed = (morning: Morning) => morning.happened.includes('urgent')
 
 /** A whole morning in about a minute. The clock stops whenever the visitor has something to read or to press. */
 export default function Demo() {
@@ -26,45 +25,61 @@ export default function Demo() {
   const status = ticket && statusNow(line, ticket)
   const minutes = Number(recall('demo-trip')) || 30
   const mustLeave = Boolean(ticket && trip === 'home' && leaveAt(line, ticket.number, minutes, Date.parse(line.now)) <= Date.parse(line.now))
-  const urgent = morning.happened.includes('urgent') && !read
   const atGate = trip === 'way' && morning.minute >= left + minutes
+  const urgent = changed(morning) && !read
   const stopped = !ticket || urgent || (mustLeave && trip === 'home') || atGate || status === 'inside'
+  const soon = !stopped && !changed(morning) && changed(pass(morning))
 
   useEffect(() => {
-    if (stopped) return
+    if (stopped || soon) return
     const timer = setInterval(() => setMorning(pass), read ? FAST : SLOW)
     return () => clearInterval(timer)
-  }, [stopped, read])
+  }, [stopped, soon, read])
 
-  const again = () => { setMorning(newMorning()); setTrip('home'); setRead(false) }
+  // First the line comes into view, still as it was. Then number 17 jumps, and everybody can see it.
+  useEffect(() => {
+    if (!soon) return
+    const strip = document.querySelector('.strip')!.getBoundingClientRect()
+    if (strip.bottom > innerHeight - 260 || strip.top < 60) glide(strip.top + scrollY - Math.max(64, (innerHeight - 260 - strip.height) / 2))
+    const timer = setTimeout(() => setMorning(pass), 1100)
+    return () => clearTimeout(timer)
+  }, [soon])
+
+  const again = () => { setMorning(newMorning()); setTrip('home'); setRead(false); scrollTo(0, 0) }
+  const waited = morning.arrivedAt !== null && morning.calledAt !== null ? morning.calledAt - morning.arrivedAt : null
 
   return (
     <>
       <p className="demo-bar"><span><b>{clock(line.now, line.timezone)}</b> Demo<i>, invented people</i></span><a href="/">End demo</a></p>
       <PatientView tripName="demo-trip" line={line} ticket={ticket} onTake={() => setMorning(takeNumber)}
-        onTheWay={trip === 'way' ? ({
+        onTheWay={trip === 'way' ? {
           arrived: atGate, title: atGate ? 'You have arrived' : 'You are on your way',
           text: atGate ? 'Scan the code, and the clinic knows that you are here.' : `${howLong(left + minutes - morning.minute)} to go. The line moves on without you standing in it.`,
-        }) : undefined}
-        beside={urgent && (
-          <div className="tell" ref={toTheLine}>
-            <p><b>The staff moved number 17 to the front.</b> In a paper line, somebody just walks past you. Here, everybody sees it, with the reason. Your time to leave moves too.</p>
-            <button onClick={() => { setRead(true); toTheTop() }}>Go on</button>
-          </div>
-        )}>
+        } : undefined}>
         {!urgent && status === 'home' && mustLeave && trip === 'home' && (
           <button className="big" onClick={() => { setLeft(morning.minute); setTrip('way') }}>Leave home</button>
         )}
-        {!urgent && atGate && status === 'home' && (
+        {atGate && status === 'home' && (
           <button className="big" onClick={() => { setMorning((m) => arrive(m, 14)); setTrip('gate') }}>Scan the code at the gate</button>
         )}
-        {status === 'inside' && morning.arrivedAt !== null && morning.calledAt !== null && (
-          <div className="tell" ref={intoView}>
-            <p>You waited <b>{howLong(morning.calledAt - morning.arrivedAt)}</b> at the clinic. People who came at 8:00 to keep this place waited <b>{howLong(morning.calledAt)}</b>.</p>
+        {status === 'inside' && waited !== null && (
+          <div className="result">
+            <p className="big-words">{howLong(waited)}<span>not {howLong(morning.calledAt!)}</span></p>
+            <p className="small">Waiting time at the clinic, in this demo.</p>
+            <dl>
+              <dt>You</dt><dd style={{ width: `${(waited / morning.calledAt!) * 100}%` }} />
+              <dt>Somebody who came at 8:00 to keep this place</dt><dd />
+            </dl>
             <div className="actions"><a className="button" href="/staff">Open a line for my clinic</a><button className="second" onClick={again}>Play it again</button></div>
           </div>
         )}
       </PatientView>
+      {urgent && (
+        <div className="tell" role="status">
+          <p><b>Number 17 goes first: urgent care.</b> In a paper line, somebody just walks past you. Here, everybody sees the reason.</p>
+          <button onClick={() => { setRead(true); glide(0) }}>Go on</button>
+        </div>
+      )}
     </>
   )
 }

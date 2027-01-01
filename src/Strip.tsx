@@ -4,9 +4,11 @@ import { before, moveOf, type Line } from './line'
 
 export type Row = { number: number | null; text: ReactNode; look: 'inside' | 'here' | 'home' | 'me' | 'more'; note?: string; extra?: ReactNode }
 
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /**
  * The line as one strip of paper tickets. Whoever is at the top goes in first.
- * When somebody is moved, the ticket really slides to its new place, so nobody has to read about it.
+ * When somebody is moved, the ticket is lifted, slides to its new place and is put down. Nobody has to read about it.
  */
 export function Strip({ rows, label }: { rows: Row[]; label: string }) {
   const list = useRef<HTMLOListElement>(null)
@@ -14,18 +16,28 @@ export function Strip({ rows, label }: { rows: Row[]; label: string }) {
 
   useLayoutEffect(() => {
     const was = places.current
-    const now = new Map<string, number>()
     const items = [...(list.current?.children ?? [])] as HTMLElement[]
-    for (const item of items) now.set(item.dataset.key!, item.offsetTop)
-    places.current = now
-    if (!was || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const fresh = (item: HTMLElement) => !was.has(item.dataset.key!) && item.classList.contains('moved')
-    // The page may still scroll to the strip. So a jump starts a little later.
-    const delay = items.some(fresh) ? 700 : 0
+    places.current = new Map(items.map((item) => [item.dataset.key!, item.offsetTop]))
+    if (!was || calm()) return
+    const jumps = (item: HTMLElement) => item.classList.contains('moved') && (was.get(item.dataset.key!) ?? Infinity) > item.offsetTop + item.offsetHeight
+    const somebody = items.some(jumps)
     for (const item of items) {
-      const from = was.get(item.dataset.key!) ?? (fresh(item) ? list.current!.offsetHeight : undefined)
+      const jump = jumps(item)
+      const from = was.get(item.dataset.key!) ?? (jump ? list.current!.offsetHeight : undefined)
       if (from === undefined || from === item.offsetTop) continue
-      item.animate([{ transform: `translateY(${from - item.offsetTop}px)` }, { transform: 'none' }], { duration: 700, delay, fill: 'backwards', easing: 'cubic-bezier(.3, .9, .3, 1)' })
+      const far = `translateY(${from - item.offsetTop}px)`
+      if (jump) {
+        const up = '0 6px 0 #16231f4d'
+        item.animate([
+          { transform: far, boxShadow: '0 0 0 #16231f00', easing: 'ease-out' },
+          { transform: `${far} scale(1.03)`, boxShadow: up, offset: 0.14, easing: 'cubic-bezier(.45, 0, .2, 1)' },
+          { transform: 'translateY(0) scale(1.03)', boxShadow: up, offset: 0.86, easing: 'ease-in' },
+          { transform: 'none', boxShadow: '0 0 0 #16231f00' },
+        ], 1250)
+        item.querySelector('em')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 1250, fill: 'backwards' })
+      } else {
+        item.animate([{ transform: far }, { transform: 'none' }], { duration: somebody ? 800 : 500, delay: somebody ? 250 : 0, fill: 'backwards', easing: 'cubic-bezier(.45, 0, .2, 1)' })
+      }
     }
   }, [rows])
 
@@ -51,7 +63,9 @@ export function rowsOf(line: Line, mine: number | null, all: boolean): Row[] {
   const inside: Row[] = line.inside === null ? [] : [{ number: line.inside, look: 'inside', text: line.inside === mine ? 'You are inside' : 'Inside now' }]
   if (all) return [...inside, ...rows]
   const ahead = mine === null ? rows.length : before(line, mine)
-  const shown = ahead > 4 ? 3 : ahead
-  const more: Row[] = ahead > shown ? [{ number: null, look: 'more', text: ahead - shown === 1 ? '1 more person' : `${ahead - shown} more people` }] : []
+  // A ticket that was moved into the first rows gets a row of its own, so no other ticket disappears when it arrives.
+  const wanted = 3 + rows.slice(0, 3).filter((row) => row.note).length
+  const shown = ahead > wanted + 1 ? wanted : ahead
+  const more: Row[] = ahead > shown ? [{ number: null, look: 'more', text: `${ahead - shown} more people` }] : []
   return [...inside, ...rows.slice(0, shown), ...more, ...(mine === null ? [] : rows.slice(ahead, ahead + 1))]
 }

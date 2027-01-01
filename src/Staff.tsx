@@ -152,8 +152,10 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   const [offline, setOffline] = useState(false)
   const [trouble, setTrouble] = useState('')
   const [moving, setMoving] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<number | null>(null)
   const [paper, setPaper] = useState<number | null>(null)
   const pressing = useRef(false)
+  useEffect(() => { document.title = `Desk · ${clinic.name}` })
 
   const look = useCallback(async () => {
     try {
@@ -195,17 +197,14 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
 
   // In an empty line, the link and the poster matter most. So the settings start open then.
   const quietStart = line.inside === null && line.waiting.length === 0 && line.seen === 0
-  const row = ({ number, here }: Line['waiting'][number]): Row => ({
-    number, look: here ? 'here' : 'home', text: '', note: moveOf(line, number),
-    extra: <div className="row-buttons">
-      {!here && <button className="second" disabled={busy} aria-label={`Number ${number} has arrived`} onClick={() => void press('desk_arrival', { number })}>Arrived</button>}
-      <button className="plain" disabled={busy} aria-label={`Move number ${number}`} onClick={() => setMoving(number)}>Move</button>
-    </div>,
+  const row = ({ number }: Line['waiting'][number], i: number): Row => ({
+    number, look: i === 0 ? 'me' : 'here', text: i === 0 ? 'Next' : '', note: moveOf(line, number),
+    extra: <button className="plain" disabled={busy} aria-label={`Move number ${number}`} onClick={() => setMoving(number)}>Move</button>,
   })
   const here = line.waiting.filter((w) => w.here)
   const absent = line.waiting.filter((w) => !w.here)
   return (
-    <div className="page is-desk">
+    <div className={`page is-desk${busy ? ' is-busy' : ''}`}>
       <header className="wide top desk">
         <div>
           <p className="clinic">{clinic.name}</p>
@@ -213,7 +212,7 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
           <p aria-live="polite" className="now">{line.inside === null ? 'Nobody is inside' : <>Inside now <strong>{line.inside}</strong></>}</p>
         </div>
         <div className="press">
-          <button className="next" disabled={busy || (here.length === 0 && line.inside === null)} onClick={() => void press('next_number', { after: line.inside })}>
+          <button className="next" disabled={busy || (here.length === 0 && line.inside === null)} data-off={here.length === 0 && line.inside === null ? '' : undefined} onClick={() => void press('next_number', { after: line.inside })}>
             {here.length > 0 ? `Next: ${here[0].number}` : line.inside !== null ? 'Finished' : 'Next'}
           </button>
           {line.inside !== null && <button className="second" disabled={busy} onClick={() => void press('not_here', { called: line.inside })}>Number {line.inside} did not come</button>}
@@ -225,7 +224,7 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
       <main className="wide columns">
         <div className="side">
           <div className="give">
-            <button disabled={busy || line.stopped} onClick={async () => {
+            <button disabled={busy || line.stopped} data-off={line.stopped ? '' : undefined} onClick={async () => {
               const answer = await press('desk_number')
               if (answer && 'number' in answer) setPaper(answer.number)
             }}>Give a number at the desk</button>
@@ -238,7 +237,10 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
           {absent.length > 0 && (
             <section>
               <h2>Not here yet ({absent.length})</h2>
-              <Strip rows={absent.map(row)} label="People who are not here yet" />
+              <p className="small">Somebody is at the desk without a phone? Press the number.</p>
+              <div className="tiles">
+                {absent.map(({ number }) => <button key={number} disabled={busy} aria-label={`Number ${number}: arrived, or move`} onClick={() => setChosen(number)}>{number}</button>)}
+              </div>
             </section>
           )}
         </div>
@@ -267,6 +269,16 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
         </div>
       </main>
 
+      {chosen !== null && (
+        <Box onClose={() => setChosen(null)}>
+          <h2>Number {chosen}</h2>
+          <div className="press">
+            <button autoFocus disabled={busy} onClick={async () => { await press('desk_arrival', { number: chosen }); setChosen(null) }}>Arrived</button>
+            <button className="second" disabled={busy} onClick={() => { setMoving(chosen); setChosen(null) }}>Move</button>
+          </div>
+          <button className="plain" onClick={() => setChosen(null)}>Cancel</button>
+        </Box>
+      )}
       {moving !== null && (
         <Move number={moving} busy={busy} trouble={trouble} onClose={() => { setTrouble(''); setMoving(null) }}
           onMove={async (body) => { if (await press('move_number', body)) setMoving(null) }} />
@@ -356,10 +368,11 @@ function Box({ children, onClose }: { children: ReactNode; onClose: () => void }
 }
 
 function Sheet({ title, above, children }: { title: string; above?: string; children: ReactNode }) {
+  useEffect(() => { document.title = `${title} · LeaveLater` })
   return (
     <div className="page is-new sheet-page">
       <a className="text-link" href="/"><b>LeaveLater</b></a>
-      <main className="sheet">{above && <p className="clinic">{above}</p>}<h1>{title}</h1>{children}</main>
+      <main className="sheet"><div className="stub" aria-hidden="true"><span>First in line</span><b>1</b></div>{above && <p className="clinic">{above}</p>}<h1>{title}</h1>{children}</main>
     </div>
   )
 }

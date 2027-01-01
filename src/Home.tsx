@@ -23,9 +23,9 @@ export function Home() {
     const eye = new IntersectionObserver(([seen]) => {
       if (!seen.isIntersecting) return
       eye.disconnect()
-      timer = window.setTimeout(() => setJumped(true), 900)
-    }, { threshold: 0.8 })
-    eye.observe(box.current!)
+      timer = window.setTimeout(() => setJumped(true), 400)
+    }, { threshold: 0.5 })
+    eye.observe(box.current!.querySelector('.strip')!)
     return () => { eye.disconnect(); clearTimeout(timer) }
   }, [])
 
@@ -73,14 +73,19 @@ export function Home() {
         </section>
 
         <section className="wide clinics">
-          <div>
+          <div className="say">
             <h2>For clinics: free, and ready in two minutes</h2>
             <p>Share one link, print one poster, and press one button all day: Next.</p>
+            <a className="button" href="/staff">Open a line for my clinic</a>
           </div>
-          <a className="button second" href="/staff">Open a line for my clinic</a>
-          <p className="small">LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</p>
+          <div className="small-desk" aria-hidden="true"><span>Inside now</span><strong>16</strong><b>Next: 17</b></div>
         </section>
       </main>
+
+      <footer className="wide">
+        <p>LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</p>
+        <a href="https://github.com/WEB3WIZARD22/leavelater">The code is open</a>
+      </footer>
     </div>
   )
 }

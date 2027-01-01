@@ -81,11 +81,10 @@ type View = {
   tripName?: string // the demo must not change the trip to a real clinic
   messages?: ReactNode // the button for messages
   children?: ReactNode // extra buttons, used by the demo
-  beside?: ReactNode // a word about the line, used by the demo
 }
 
 /** What the patient sees. First what to do, then the number, then the line. The demo uses the same screen. */
-export function PatientView({ line, ticket, busy = false, trouble, gate = '', oldSince = 0, onTake, onGiveBack, onTheWay, messages, children, beside, tripName = 'trip' }: View) {
+export function PatientView({ line, ticket, busy = false, trouble, gate = '', oldSince = 0, onTake, onGiveBack, onTheWay, messages, children, tripName = 'trip' }: View) {
   const [trip, setTrip] = useState(() => Number(recall(tripName)) || 0)
   const status = line.day && ticket ? statusNow(line, ticket) : null
   const now = Date.parse(line.now)
@@ -96,11 +95,11 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
   // When there is nothing left to wait for, the page shows one thing only.
   const alone = !line.day || (status !== null && !waiting)
   const theLine = <>
-    <TheLine line={line} mine={waiting ? ticket!.number : null} beside={beside} />
+    <TheLine line={line} mine={waiting ? ticket!.number : null} />
     {(ticket || line.moved > 0) && <TheRecord line={line} />}
   </>
   return (
-    <div className={`page is-${look} ${alone ? 'alone' : 'split'}`}>
+    <div className={`page is-${look} ${alone ? 'alone' : 'split'}${waiting ? ' joined' : ''}`}>
       <header className="band top">
         <div className="face">
           <p className="clinic">{line.clinic}</p>
@@ -109,13 +108,12 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
           {line.day && !ticket && <NoNumber line={line} gate={gate} busy={busy} onTake={onTake} />}
           {line.day && ticket && status && <MyNumber line={line} ticket={ticket} status={status} trip={trip} leave={leave} onTheWay={onTheWay}>
             {/* What to do comes right after the sentence, so it is never below the screen. */}
-            {!trip && question}
-            {status === 'home' && children}
+            {trouble && <p className="trouble" role="alert">{trouble}</p>}
+            {children}
+            {question}
+            {(status === 'here' || (look === 'home' && trip > 0)) && messages}
           </MyNumber>}
-          {trip > 0 && question}
-          {(status === 'here' || (look === 'home' && trip > 0)) && messages}
-          {status !== 'home' && children}
-          {trouble && <p className="trouble" role="alert">{trouble}</p>}
+          {!ticket && trouble && <p className="trouble" role="alert">{trouble}</p>}
         </div>
       </header>
 
@@ -164,7 +162,7 @@ function NoNumber({ line, gate, busy, onTake }: { line: Line; gate: string; busy
   }
   return (
     <>
-      <h1>{gate ? 'Welcome. Take your number first.' : 'Wait at home, not at the clinic'}</h1>
+      <h1>{gate ? 'Welcome. Take your number first.' : <>Wait at home, <span className="together">not at the clinic</span></>}</h1>
       <p>{count === 0 ? 'Nobody is waiting yet.' : `${people(count)} in the line. About ${howLong(waitFor(line, count))} if you join now.`}</p>
       <button className="big" disabled={busy} onClick={onTake}>{busy ? 'Getting your number…' : 'Get my number'}</button>
       <p className="small">No account, no name and no phone number.</p>
@@ -198,9 +196,8 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
   }[status]
   useEffect(() => { document.title = `${title} · LeaveLater` })
   return (
-    <div className="mine" aria-live="polite">
-      <h1>{title}</h1>
-      <p>{text}</p>
+    <div className="mine">
+      <div className="words" aria-live="polite"><h1>{title}</h1><p>{text}</p></div>
       {move && (status === 'home' || status === 'here') && <p className="note">{sentence(move)}</p>}
       {children}
       <div className="ticket">
@@ -212,15 +209,15 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
   )
 }
 
-function TheLine({ line, mine, beside }: { line: Line; mine: number | null; beside?: ReactNode }) {
+function TheLine({ line, mine }: { line: Line; mine: number | null }) {
   const [all, setAll] = useState(false)
   const rows = rowsOf(line, mine, all)
   const hidden = rowsOf(line, mine, true).length > rowsOf(line, mine, false).length
+  if (rows.length === 0) return null
   return (
     <section className="the-line">
-      {beside}
       <h2>The line now</h2>
-      {rows.length === 0 ? <p>Nobody is waiting.</p> : <Strip rows={rows} label="The line now. The first person is at the top." />}
+      <Strip rows={rows} label="The line now. The first person is at the top." />
       {all && <p className="small">The first number that is at the clinic goes in next. “Not here yet” can mean at home or on the way.</p>}
       {hidden && <button className="plain" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'See the whole line'}</button>}
     </section>
@@ -237,12 +234,12 @@ export function TheRecord({ line }: { line: Line }) {
   return (
     <section>
       {line.moved > 0 || all ? <h2>Changes in the line</h2> : <h2 className="calm">Nobody was moved today</h2>}
-      {line.moved > 0 && <p>Somebody was moved {line.moved === 1 ? 'once' : `${line.moved} times`} today. Nobody can delete this record, not even the clinic.</p>}
       {shown.length > 0 && (
         <ul className="record">
           {shown.map((r, i) => <li key={`${r.at} ${r.kind} ${r.number} ${i}`}><time>{clock(r.at, line.timezone)}</time><span>{sentence(r)}</span></li>)}
         </ul>
       )}
+      {shown.length > 0 && <p className="small">Nobody can delete this record, not even the clinic.</p>}
       {line.record.length > moved.length && <button className="plain" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : `See the full record (${line.record.length})`}</button>}
     </section>
   )
