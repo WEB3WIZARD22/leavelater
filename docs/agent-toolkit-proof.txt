@@ -1,0 +1,20 @@
+AWS Agent Toolkit: the Amplify skill
+Date: 2027-01-01T10:33Z
+
+> aws --version
+aws-cli/2.44.8 Python/3.14.10 Windows/11 exe/AMD64
+
+> aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code --region us-east-1
+  Installed aws-amplify (v3) to Claude Code — ~/.claude/skills.
+
+> aws agent-toolkit list-installed-skills
+{
+    "skills": [
+        {
+            "agent": "Claude Code",
+            "name": "aws-amplify",
+            "path": "~/.claude/skills\\aws-amplify\\SKILL.md"
+        }
+    ]
+}
+
