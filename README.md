@@ -1,34 +1,103 @@
 # LeaveLater
 
-An honest waiting line for clinics. You take a number at home, you leave when your turn is near, and nobody can jump the
-line in secret.
+**An honest waiting line for clinics.** You take a number at home, you leave when your turn is near, and nobody can jump
+the line in secret.
 
-We are still building it. The plan is in [PRD.md](PRD.md).
+- **Try it:** [the demo](https://preview-jkrf--leavelater.amplify.app/demo) shows a whole morning in about a minute. You need no account.
+- **Use it:** [open a line for your clinic](https://preview-jkrf--leavelater.amplify.app/staff). It is free.
 
-## Run it
+This is the test address. The final one comes soon.
 
-You need Node.js 24 or newer.
+## The problem
+
+In many public clinics, whoever comes first is seen first. So people come before sunrise, write their name on a paper list
+and wait for hours. Then somebody who knows a worker walks in before them, and they can't prove anything. The sources are
+in [PRD.md](PRD.md).
+
+## How it works
+
+1. The receptionist opens the line in the morning and shares a link.
+2. Patients press **Get my number** at home. They give no name and no phone number.
+3. The phone says when to leave home. It looks at the people before you, the speed of the line today and your trip.
+4. At the gate, you scan a code. Only people who are really there are called.
+5. If the staff move somebody, everybody in the line sees it at once, with the reason.
+
+Every third number is kept for people who come without a smartphone.
+
+## Why the line is honest
+
+The rules are in the database and not only in the website. The website can't get around them, and neither can the
+clinic's account:
+
+- A change of order without a reason is refused.
+- The database writes the public record itself. Nobody writes it by hand.
+- A line of the record can't be changed or deleted. Whole days are deleted after 30 days, for privacy.
+
+The tests in [tests/rules.test.mjs](tests/rules.test.mjs) try to break each of these rules. The rules are in
+[migrations/](migrations).
+
+## What it can't do
+
+- Staff can still let somebody into the room without using the app. But then the number on the phones does not match, and
+  people can ask.
+- Somebody with two phones can get two numbers.
+- The time to leave is a guess. It gets better during the day.
+- Messages on the phone work only while the page stays open.
+- Whoever runs the whole system could publish new rules. That is why the code is public.
+
+**LeaveLater is not for emergencies.** In an emergency, go straight to the emergency ward.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 24 or newer. You need no account.
 
 ```
 npm install
 npm test
-npm run build
 ```
 
-To try the pages with a pretend clinic, run `node tests/pretend-clinic.mjs` and, in a second window, `npm run dev`.
+To open the website with a pretend clinic, use two windows:
 
-`npm test` checks the rules of the line on a small Postgres that runs inside Node. It needs no account and no internet.
+```
+node tests/pretend-clinic.mjs
+```
 
-## Where things are
+```
+npm run dev
+```
 
-| Folder          | What it has                                                                 |
-| --------------- | --------------------------------------------------------------------------- |
-| `migrations/`   | The rules of the line. The database itself refuses a secret change.         |
-| `src/`          | The website                                                                 |
-| `tests/`        | The tests, and `tests/online/`: 100 phones that ask for a number together   |
-| `docs/`         | Proof that the Amplify skill of the AWS Agent Toolkit was installed         |
-| `amplify.jsonc` | The settings for AWS Amplify                                                |
+Then open http://localhost:5190. The first window shows the email for the staff page. Any password of 8 letters works there.
 
-LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.
+## Put your own copy online
 
-License: [MIT](LICENSE)
+You need an AWS account and the [AWS CLI](https://aws.amazon.com/cli/). The free plan is enough.
+
+```
+aws login
+aws amplifygen3 create --name my-leavelater
+aws amplifygen3 deploy --app my-leavelater
+```
+
+Check after `create` that `amplify.jsonc` still has the line `"spa_fallback": "/index.html"`. Without it, links such as
+`/demo` don't open.
+
+`node tests/online/hundred.mjs` then lets 100 phones ask for a number at the same moment. It makes a test clinic in the
+preview database.
+
+## How it is built
+
+| Part            | What it does                                                                         |
+| --------------- | ------------------------------------------------------------------------------------ |
+| AWS Amplify     | Hosts the website, the Postgres database and the staff sign-in, on the free plan     |
+| `migrations/`   | The rules of the line, in the database                                               |
+| `src/`          | The website: React and TypeScript                                                    |
+| `tests/`        | The tests. They run the real rules on a small Postgres inside Node                   |
+| `docs/`         | Proof that the Amplify skill of the AWS Agent Toolkit was installed                  |
+| `amplify.jsonc` | The settings for AWS Amplify                                                         |
+
+The free database answers only a few phones at the same moment. The others get "busy", wait a short random time and ask
+again ([src/call.ts](src/call.ts)). In our test, all 100 phones had their own number after about 5 seconds.
+
+## License
+
+[MIT](LICENSE)
