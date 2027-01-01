@@ -4,7 +4,7 @@ import { call } from './call'
 import { moveOf, problem, type Line } from './line'
 import { Message, TheRecord } from './Patient'
 import { Poster } from './Poster'
-import { ask, enter, forgot, links, newPassword, sdk, signedIn, type Clinic } from './clinic'
+import { ask, enter, forgot, leave, links, newPassword, signedIn, type Clinic } from './clinic'
 import { readable } from './code'
 import { Sheet, Trouble, useForm } from './Sheet'
 import { Strip, type Row } from './Strip'
@@ -133,6 +133,30 @@ function NewPassword() {
   )
 }
 
+/** Always at the same place, because many people use the same phone or computer at a reception. */
+function LogOut({ onLeave }: { onLeave: () => void }) {
+  const [sure, setSure] = useState(false)
+  const { busy, trouble, submit } = useForm(async () => {
+    const wrong = await leave()
+    if (wrong) return wrong
+    onLeave()
+  })
+  return <>
+    <button className="plain" onClick={() => setSure(true)}>Log out</button>
+    {sure && (
+      <Box onClose={() => setSure(false)}>
+        <h2>Log out?</h2>
+        <p>The line goes on, and patients keep their numbers. To come back, you need your email and password.</p>
+        <form onSubmit={submit}>
+          <Trouble text={trouble} />
+          <button autoFocus disabled={busy}>{busy ? 'One moment…' : 'Log out'}</button>
+          <button type="button" className="plain" onClick={() => setSure(false)}>Cancel</button>
+        </form>
+      </Box>
+    )}
+  </>
+}
+
 function NameClinic({ onDone }: { onDone: () => void }) {
   const { busy, trouble, submit } = useForm(async (form) => {
     await ask('create_clinic', { name: String(form.get('name')).trim(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
@@ -146,6 +170,7 @@ function NameClinic({ onDone }: { onDone: () => void }) {
         <Trouble text={trouble} />
         <button disabled={busy}>Save</button>
       </form>
+      <LogOut onLeave={onDone} />
     </Sheet>
   )
 }
@@ -197,7 +222,7 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   }
 
   if (!line) return offline ? <Message title="No internet"><button onClick={() => void look()}>Try again</button></Message> : <Message title="Opening the line…" />
-  if (!line.day) return <OpenLine clinic={clinic} busy={busy} trouble={trouble} onOpen={(body) => void press('open_line', body)} />
+  if (!line.day) return <OpenLine clinic={clinic} onLeave={onLeave} busy={busy} trouble={trouble} onOpen={(body) => void press('open_line', body)} />
 
   // In an empty line, the link and the poster matter most. So the settings start open then.
   const quietStart = line.inside === null && line.waiting.length === 0 && line.seen === 0
@@ -210,8 +235,8 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   return (
     <div className={`page is-desk${busy ? ' is-busy' : ''}`}>
       <header className="wide top desk">
+        <div className="who"><p className="clinic">{clinic.name}</p><LogOut onLeave={onLeave} /></div>
         <div>
-          <p className="clinic">{clinic.name}</p>
           {offline && <p className="note" role="status">No internet. This line may be old.</p>}
           <p aria-live="polite" className="now">{line.inside === null ? 'Nobody is inside' : <>Inside now <strong>{line.inside}</strong></>}</p>
         </div>
@@ -267,7 +292,6 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
                 )}
                 <button className="plain" disabled={busy} onClick={() => setMoving(0)}>Bring back a number that was closed by mistake</button>
               </section>
-              <button className="plain" onClick={async () => { await sdk().auth.signOut(); onLeave() }}>Sign out</button>
             </div>
           </details>
         </div>
@@ -298,7 +322,7 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   )
 }
 
-function OpenLine({ clinic, busy, trouble, onOpen }: { clinic: Clinic; busy: boolean; trouble: string; onOpen: (body: Record<string, unknown>) => void }) {
+function OpenLine({ clinic, onLeave, busy, trouble, onOpen }: { clinic: Clinic; onLeave: () => void; busy: boolean; trouble: string; onOpen: (body: Record<string, unknown>) => void }) {
   const { submit } = useForm(async (form) => onOpen({ size: Number(form.get('size')), minutes: Number(form.get('minutes')) }))
   return (
     <Sheet title="Good morning. Open today’s line?" above={clinic.name}>
@@ -309,6 +333,7 @@ function OpenLine({ clinic, busy, trouble, onOpen }: { clinic: Clinic; busy: boo
         <Trouble text={trouble} />
         <button disabled={busy}>{busy ? 'Opening…' : 'Open the line'}</button>
       </form>
+      <LogOut onLeave={onLeave} />
     </Sheet>
   )
 }

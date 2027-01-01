@@ -39,6 +39,13 @@ export async function enter(email: string, password: string, fresh: boolean): Pr
   return words[String(error.code)] ?? (error.status ? 'It didn’t work. Please try again in a minute.' : 'No internet. Please try again.')
 }
 
+/** Logs out on this phone or computer only. Returns a sentence when it did not work. */
+export async function leave(): Promise<string | null> {
+  const { error } = await sdk().auth.signOut()
+  if (!error) return null
+  return error.status ? 'It didn’t work. Please try again in a minute.' : 'No internet. You are still logged in. Please try again.'
+}
+
 /** Sends the link for a new password. We never say if an email has an account, because that is private. */
 export async function forgot(email: string): Promise<string | null> {
   const { error } = await sdk().auth.requestPasswordReset({ email, redirectTo: `${location.origin}/staff/password` })

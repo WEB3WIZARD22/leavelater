@@ -168,6 +168,8 @@ dialog form > button:not(.plain), dialog > button:not(.plain) { width: 100%; }
 
 /* The desk */
 .desk { display: grid; gap: 1.5rem; padding-block: 1.5rem 2.5rem; }
+.who { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block: -.625rem -1.625rem; }
+.who > button { flex: none; }
 .now { margin-top: .5rem; font-weight: 600; }
 .now strong { display: block; margin-left: -.08em; font-size: 8rem; line-height: .9; font-weight: 800; font-variant-numeric: tabular-nums; }
 .press { display: grid; gap: .75rem; width: 100%; align-content: end; }
@@ -186,8 +188,10 @@ dialog { width: min(27rem, calc(100vw - 2rem)); padding: 1.5rem; border: 0; bord
 dialog[open] { display: grid; gap: 1.5rem; }
 dialog::backdrop { background: #16231fb3; }
 dialog .ticket { background: #ffc93c; }
+.top dialog button:not(.plain) { background: #16231f; color: #fff; }
 @media (min-width: 60rem) {
   .desk { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: end; gap: 4rem; padding-block: 2.5rem; }
+  .who { grid-column: 1 / -1; margin-block: -1.25rem -2.5rem; }
   .desk, .columns { padding-inline: max(1.25rem, calc((100% - 60rem) / 2)); }
   .columns { grid-template-columns: 30rem minmax(0, 1fr); gap: 5rem; }
   .give { grid-template-columns: auto 1fr; align-items: center; gap: 1rem; }
