@@ -21,7 +21,7 @@ const check = (good, what) => { console.log(good ? 'PASS' : 'FAIL', what); if (!
 
 // A new test clinic with 180 numbers: 120 for phones and 60 for the desk.
 const server = createClient(url, { awsCredentialsProvider: fromNodeProviderChain() })
-const clinic = await server.from('clinics').insert({ name: 'Test clinic (100 phones)' }).select('id, code').single()
+const clinic = await server.from('clinics').insert({ name: 'Test clinic (100 phones)' }).select('id, code, gate_code').single()
 if (clinic.error) throw new Error(JSON.stringify(clinic.error))
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date())
 const opened = await server.from('lines').insert({ clinic_id: clinic.data.id, day, size: 180, minutes: 8 }).select('id').single()
@@ -71,3 +71,6 @@ for (const [what, act] of [
 }
 const gate = await call('i_am_here', { clinic_code: code, phone: phones[0], gate: 'wrong' })
 check(gate.status === 400 && gate.body.message === 'wrong_gate_code', 'a wrong gate code is refused')
+const arrived = await call('i_am_here', { clinic_code: code, phone: phones[0], gate: clinic.data.gate_code })
+check(arrived.body.status === 'here', 'the right gate code is accepted')
+console.log(`The test clinic: /c/${code}#gate-${clinic.data.gate_code}`)
