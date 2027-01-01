@@ -15,6 +15,8 @@ npm test
 npm run build
 ```
 
+To try the pages with a pretend clinic, run `node tests/pretend-clinic.mjs` and, in a second window, `npm run dev`.
+
 `npm test` checks the rules of the line on a small Postgres that runs inside Node. It needs no account and no internet.
 
 ## Where things are
