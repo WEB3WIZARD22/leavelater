@@ -1,16 +1,22 @@
-import { Patient } from './Patient'
+import { lazy, Suspense } from 'react'
+
+import { Message, Patient } from './Patient'
+
+// Patients never download the part for the staff.
+const Staff = lazy(() => import('./Staff'))
 
 /** The address decides which screen opens. /c/abc12345 is the line of one clinic. */
 export function App() {
-  const clinic = /^\/c\/([0-9a-z]+)\/?$/i.exec(location.pathname)?.[1]
+  const path = location.pathname.replace(/\/$/, '')
+  const clinic = /^\/c\/([0-9a-z]+)$/i.exec(path)?.[1]
   if (clinic) return <Patient code={clinic.toLowerCase()} />
+  if (path === '/staff' || path === '/staff/poster') {
+    return <Suspense fallback={<Message title="Opening…" />}><Staff poster={path.endsWith('poster')} /></Suspense>
+  }
   return (
-    <div className="page is-new">
-      <header className="band top">
-        <h1>LeaveLater</h1>
-        <p>An honest waiting line for clinics.</p>
-        <p>We are still building it.</p>
-      </header>
-    </div>
+    <Message title="LeaveLater">
+      <p>An honest waiting line for clinics. We are still building it.</p>
+      <a className="button" href="/staff">Open a line for my clinic</a>
+    </Message>
   )
 }

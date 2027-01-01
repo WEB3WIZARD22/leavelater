@@ -96,6 +96,8 @@ export function problem(message: string): string {
     no_line_today: 'This clinic has not opened its line today.',
     no_such_clinic: 'We can’t find this clinic. Please check the link.',
     wrong_gate_code: 'This is not the gate code of this clinic. Please scan the poster at the gate again.',
+    no_such_number: 'Nobody has this number today.',
+    not_waiting: 'This number is not waiting any more.',
     no_number_yet: 'You don’t have a number yet.',
   }
   return words[message] ?? 'We can’t reach the clinic’s line. Check your internet and try again.'

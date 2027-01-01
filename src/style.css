@@ -60,3 +60,53 @@ section { display: grid; gap: .75rem; justify-items: start; }
 .record time { font-weight: 650; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Forms and the desk */
+a { color: inherit; }
+.button { display: inline-grid; place-items: center; min-height: 3rem; padding: .625rem 1.25rem; border-radius: .375rem; background: var(--field); color: var(--on); font-weight: 700; text-decoration: none; }
+.top .button { background: var(--accent); color: #16231f; }
+button.second, .button.second { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+.top button.second { background: none; color: var(--on); border-color: var(--on); }
+form { display: grid; gap: 1rem; width: 100%; justify-items: start; }
+label { display: grid; gap: .375rem; width: 100%; font-weight: 650; }
+input { width: 100%; min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); border-radius: .375rem; background: #fff; color: var(--ink); font: inherit; font-weight: 400; }
+fieldset { display: grid; gap: .25rem; width: 100%; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 650; }
+.choice { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; font-weight: 400; }
+.choice input { width: 1.375rem; min-height: 1.375rem; margin: 0; accent-color: var(--field); flex: none; }
+.sheet { width: 100%; max-width: 26rem; gap: 1.25rem; }
+.warn { padding: .75rem .875rem; background: #fff0c2; border-radius: .375rem; }
+
+.is-desk { --field: #16231f; }
+.now { font-size: 1.25rem; font-weight: 650; }
+.now strong { display: block; font-size: clamp(6rem, 30vw, 9rem); line-height: .9; font-weight: 800; font-variant-numeric: tabular-nums; }
+.press { display: grid; gap: .75rem; width: 100%; }
+button.next { width: 100%; min-height: 6.5rem; font-size: 2.5rem; font-weight: 800; }
+button.next:disabled { opacity: .4; cursor: default; }
+.side { display: grid; gap: 2.25rem; align-content: start; justify-items: start; }
+.rows { width: 100%; margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; align-items: center; gap: .625rem; min-height: 3.5rem; border-top: 1px solid #16231f33; }
+.rows b { width: 3rem; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.rows span { flex: 1; }
+.small-button { min-height: 2.75rem; padding: .375rem .75rem; background: none; color: var(--ink); border: 2px solid var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: .625rem; }
+.address { font-weight: 650; overflow-wrap: anywhere; }
+dialog { width: min(26rem, calc(100vw - 2rem)); padding: 1.5rem; border: 0; border-radius: .5rem; background: var(--paper); color: var(--ink); }
+dialog[open] { display: grid; gap: 1rem; }
+dialog::backdrop { background: #16231fb3; }
+dialog .ticket { background: #ffc93c; }
+
+@media (min-width: 60rem) {
+  .desk { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+  .desk > *, .columns > * { max-width: none; width: 100%; }
+  .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
+}
+
+/* The gate poster */
+.poster nav { display: flex; justify-content: space-between; align-items: center; padding: 1rem max(5vw, 1.125rem); }
+.poster article { display: grid; gap: 1.25rem; justify-items: center; max-width: 44rem; margin: 0 auto; padding: 1rem 1.5rem 2rem; text-align: center; font-size: 1.25rem; }
+.poster h1 { font-size: clamp(2.25rem, 9vw, 4rem); }
+.poster .qr { width: min(100%, 24rem); background: #fff; }
+.poster .qr svg { display: block; width: 100%; height: auto; }
+.poster ol { margin: 0; padding-left: 1.5rem; text-align: left; }
+@media print { .poster nav { display: none; } body { background: #fff; } @page { margin: 1.5cm; } }

@@ -134,7 +134,7 @@ function TheLine({ line, mine }: { line: Line; mine: number | null }) {
   )
 }
 
-function TheRecord({ line }: { line: Line }) {
+export function TheRecord({ line }: { line: Line }) {
   const [all, setAll] = useState(false)
   const shown = all ? line.record : line.record.slice(0, 5)
   return (

@@ -1,0 +1,290 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+
+import { call } from './call'
+import { people, problem, type Line } from './line'
+import { Message, TheRecord } from './Patient'
+import { Poster } from './Poster'
+import { ask, enter, links, sdk, signedIn, type Clinic } from './clinic'
+import { backend, reasonOf } from './useLine'
+
+type Where = 'checking' | 'offline' | 'out' | 'no-clinic' | 'in'
+
+/** The page for the clinic: sign in once, open the line in the morning, press Next all day. */
+export default function Staff({ poster }: { poster: boolean }) {
+  const [where, setWhere] = useState<Where>('checking')
+  const [clinic, setClinic] = useState<Clinic | null>(null)
+
+  const start = useCallback(async () => {
+    setWhere('checking')
+    try {
+      if (!(await signedIn())) return setWhere('out')
+      const mine = await ask<Clinic | null>('my_clinic')
+      setClinic(mine)
+      setWhere(mine ? 'in' : 'no-clinic')
+    } catch { setWhere('offline') }
+  }, [])
+  useEffect(() => { void start() }, [start])
+
+  if (where === 'checking') return <Message title="Opening…" />
+  if (where === 'offline') return <Message title="No internet"><button onClick={() => void start()}>Try again</button></Message>
+  if (where === 'out') return <SignIn onDone={start} />
+  if (where === 'no-clinic' || !clinic) return <NameClinic onDone={start} />
+  return poster ? <Poster clinic={clinic} /> : <Desk clinic={clinic} onLeave={start} />
+}
+
+function SignIn({ onDone }: { onDone: () => void }) {
+  const [fresh, setFresh] = useState(false)
+  const { busy, trouble, submit } = useForm(async (form) => {
+    const wrong = await enter(String(form.get('email')), String(form.get('password')), fresh)
+    if (wrong) return wrong
+    onDone()
+  })
+  return (
+    <Sheet title={fresh ? 'Open a line for your clinic' : 'Sign in to your clinic'}>
+      <form onSubmit={submit}>
+        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+        <label>Password<input name="password" type="password" minLength={8} autoComplete={fresh ? 'new-password' : 'current-password'} required /></label>
+        {fresh && <p className="small">At least 8 characters. Write it down somewhere safe.</p>}
+        <Trouble text={trouble} />
+        <button disabled={busy}>{busy ? 'One moment…' : fresh ? 'Make my free account' : 'Sign in'}</button>
+      </form>
+      <button className="plain" onClick={() => setFresh(!fresh)}>{fresh ? 'I already have an account' : 'My clinic is new here'}</button>
+    </Sheet>
+  )
+}
+
+function NameClinic({ onDone }: { onDone: () => void }) {
+  const { busy, trouble, submit } = useForm(async (form) => {
+    await ask('create_clinic', { name: String(form.get('name')).trim(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    onDone()
+  })
+  return (
+    <Sheet title="What is the name of your clinic?">
+      <form onSubmit={submit}>
+        <label>Name<input name="name" minLength={2} maxLength={80} autoComplete="organization" required /></label>
+        <p className="small">Patients see this name on their phones.</p>
+        <Trouble text={trouble} />
+        <button disabled={busy}>Save</button>
+      </form>
+    </Sheet>
+  )
+}
+
+function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
+  const [line, setLine] = useState<Line | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const [trouble, setTrouble] = useState('')
+  const [moving, setMoving] = useState<number | null>(null)
+  const [paper, setPaper] = useState<number | null>(null)
+  const pressing = useRef(false)
+
+  const look = useCallback(async () => {
+    try {
+      const next = await call<Line | null>(backend, 'get_line', { clinic_code: clinic.code })
+      // An answer that was asked for before a button was pressed would show the old line again.
+      if (!pressing.current) setLine(next)
+      setOffline(false)
+    } catch { setOffline(true) }
+  }, [clinic.code])
+
+  useEffect(() => {
+    const round = () => { if (!document.hidden) void look() }
+    round()
+    const timer = setInterval(round, 15_000)
+    document.addEventListener('visibilitychange', round)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', round) }
+  }, [look])
+
+  async function press(name: string, body: Record<string, unknown> = {}) {
+    if (pressing.current) return null
+    pressing.current = true
+    setBusy(true)
+    setTrouble('')
+    try {
+      const answer = await ask<Line | { number: number; line: Line }>(name, body)
+      setLine('line' in answer ? answer.line : answer)
+      return answer
+    } catch (error) {
+      setTrouble(problem(reasonOf(error)))
+      return null
+    } finally {
+      pressing.current = false
+      setBusy(false)
+    }
+  }
+
+  if (!line) return offline ? <Message title="No internet"><button onClick={() => void look()}>Try again</button></Message> : <Message title="Opening the line…" />
+  if (!line.day) return <OpenLine clinic={clinic} busy={busy} trouble={trouble} onOpen={(body) => void press('open_line', body)} />
+
+  const here = line.waiting.filter((w) => w.here)
+  return (
+    <div className="page is-desk">
+      <header className="band top desk">
+        <div>
+          <p className="clinic">{clinic.name}</p>
+          {offline && <p className="note" role="status">No internet. This line may be old.</p>}
+          <p aria-live="polite" className="now">{line.inside === null ? 'Nobody is inside' : <>Inside now <strong>{line.inside}</strong></>}</p>
+          <p>{here.length === 0 ? (line.inside === null ? 'Nobody is at the clinic yet.' : 'Nobody else is at the clinic yet.') : `${people(here.length)} waiting here. Next is number ${here[0].number}.`}</p>
+        </div>
+        <div className="press">
+          <button className="next" disabled={busy || (here.length === 0 && line.inside === null)} onClick={() => void press('next_number', { after: line.inside })}>
+            {here.length === 0 && line.inside !== null ? 'Finished' : 'Next'}
+          </button>
+          {line.inside !== null && <button className="second" disabled={busy} onClick={() => void press('not_here', { called: line.inside })}>Number {line.inside} did not come</button>}
+          <Trouble text={trouble} />
+        </div>
+      </header>
+
+      <main className="band columns">
+        <section>
+          <h2>The line</h2>
+          <button disabled={busy || line.stopped} onClick={async () => {
+            const answer = await press('desk_number')
+            if (answer && 'number' in answer) setPaper(answer.number)
+          }}>Give a number at the desk</button>
+          <p className="small">For somebody who came without a phone.</p>
+          {line.waiting.length === 0 && <p>Nobody is waiting.</p>}
+          <ul className="rows">
+            {line.waiting.map((w) => (
+              <li key={w.number}>
+                <b>{w.number}</b>
+                <span>{w.here ? 'is here' : 'not here yet'}</span>
+                {!w.here && <button className="small-button" disabled={busy} onClick={() => void press('desk_arrival', { number: w.number })}>Arrived</button>}
+                <button className="small-button" disabled={busy} onClick={() => setMoving(w.number)}>Move</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <div className="side">
+          <Share clinic={clinic} />
+          <section>
+            <h2>Numbers</h2>
+            <p>{line.stopped ? 'You have stopped giving numbers.' : line.full ? 'All numbers for phones are gone.' : `The list has ${line.size} numbers.`}</p>
+            {!line.keptOpen && (
+              <Careful ask="Numbers 3, 6, 9 and so on are kept for people who come in person. Open the rest to everybody? You can’t undo this today."
+                yes="Yes, open them" busy={busy} onYes={() => void press('open_kept_numbers')}>Open the kept numbers to everybody</Careful>
+            )}
+            <button className="plain" disabled={busy} onClick={() => void press('stop_numbers', { stop: !line.stopped })}>
+              {line.stopped ? 'Give new numbers again' : 'Stop giving new numbers'}
+            </button>
+            <button className="plain" disabled={busy} onClick={() => setMoving(0)}>Bring back a number that was closed by mistake</button>
+          </section>
+          <TheRecord line={line} />
+          <button className="plain" onClick={async () => { await sdk().auth.signOut(); onLeave() }}>Sign out</button>
+        </div>
+      </main>
+
+      {moving !== null && (
+        <Move number={moving} busy={busy} trouble={trouble} onClose={() => { setTrouble(''); setMoving(null) }}
+          onMove={async (body) => { if (await press('move_number', body)) setMoving(null) }} />
+      )}
+      {paper !== null && (
+        <Box onClose={() => setPaper(null)}>
+          <h2>Write this on a piece of paper</h2>
+          <div className="ticket"><strong>{paper}</strong><span>{clinic.name}</span></div>
+          <button autoFocus onClick={() => setPaper(null)}>Done</button>
+        </Box>
+      )}
+    </div>
+  )
+}
+
+function OpenLine({ clinic, busy, trouble, onOpen }: { clinic: Clinic; busy: boolean; trouble: string; onOpen: (body: Record<string, unknown>) => void }) {
+  const { submit } = useForm(async (form) => onOpen({ size: Number(form.get('size')), minutes: Number(form.get('minutes')) }))
+  return (
+    <Sheet title="Good morning. Open today’s line?" above={clinic.name}>
+      <form onSubmit={submit}>
+        <label>How many patients can you see today?<input name="size" type="number" inputMode="numeric" min={1} max={300} defaultValue={60} required /></label>
+        <label>About how many minutes for each patient?<input name="minutes" type="number" inputMode="numeric" min={1} max={120} defaultValue={8} required /></label>
+        <p className="small">Every third number is kept for people who come in person.</p>
+        <Trouble text={trouble} />
+        <button disabled={busy}>{busy ? 'Opening…' : 'Open the line'}</button>
+      </form>
+    </Sheet>
+  )
+}
+
+function Move({ number, busy, trouble, onMove, onClose }: {
+  number: number; busy: boolean; trouble: string; onMove: (body: Record<string, unknown>) => void; onClose: () => void
+}) {
+  const [reason, setReason] = useState(number ? '' : 'mistake')
+  const { submit } = useForm(async (form) => onMove({
+    number: number || Number(form.get('number')), reason, people_ahead: reason === 'mistake' ? Number(form.get('ahead')) : 0,
+  }))
+  return (
+    <Box onClose={onClose}>
+      <h2>{number ? `Move number ${number}` : 'Bring a number back'}</h2>
+      <form onSubmit={submit}>
+        {!number && <label>Which number?<input name="number" type="number" inputMode="numeric" min={1} max={300} required /></label>}
+        {number > 0 && (
+          <fieldset>
+            <legend>Why?</legend>
+            <label className="choice"><input type="radio" name="reason" required onChange={() => setReason('urgent')} />Urgent care: goes to the front</label>
+            <label className="choice"><input type="radio" name="reason" required onChange={() => setReason('mistake')} />Correcting a mistake</label>
+          </fieldset>
+        )}
+        {reason === 'mistake' && <label>How many people go in first?<input name="ahead" type="number" inputMode="numeric" min={0} max={300} defaultValue={0} required /></label>}
+        <p className="warn">Everybody in the line will see this, with the reason. It can’t be deleted.</p>
+        <Trouble text={trouble} />
+        <button disabled={busy}>{number ? `Move number ${number}` : 'Bring it back'}</button>
+        <button type="button" className="plain" onClick={onClose}>Cancel</button>
+      </form>
+    </Box>
+  )
+}
+
+function Share({ clinic }: { clinic: Clinic }) {
+  const [copied, setCopied] = useState(false)
+  const { line } = links(clinic)
+  const text = `${clinic.name}: take your number at home and come when your turn is near. ${line}`
+  return (
+    <section>
+      <h2>Tell your patients</h2>
+      <p className="address">{line.replace(/^https?:\/\//, '')}</p>
+      <div className="actions">
+        <a className="button" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+        <button className="second" onClick={() => void navigator.clipboard.writeText(line).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy the link'}</button>
+        <a className="button second" href="/staff/poster">Print the gate poster</a>
+      </div>
+    </section>
+  )
+}
+
+function Careful({ children, ask: question, yes, busy, onYes }: { children: ReactNode; ask: string; yes: string; busy: boolean; onYes: () => void }) {
+  const [sure, setSure] = useState(false)
+  if (!sure) return <button className="plain" onClick={() => setSure(true)}>{children}</button>
+  return <div className="sure"><p>{question}</p><button disabled={busy} onClick={onYes}>{yes}</button><button className="plain" onClick={() => setSure(false)}>No</button></div>
+}
+
+function Box({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null)
+  useEffect(() => { box.current?.showModal() }, [])
+  return <dialog ref={box} onClose={onClose}>{children}</dialog>
+}
+
+function Sheet({ title, above, children }: { title: string; above?: string; children: ReactNode }) {
+  return (
+    <div className="page is-new">
+      <header className="band top">{above && <p className="clinic">{above}</p>}<h1>{title}</h1></header>
+      <main className="band"><section className="sheet">{children}</section></main>
+    </div>
+  )
+}
+
+const Trouble = ({ text }: { text: string }) => (text ? <p className="trouble" role="alert">{text}</p> : null)
+
+function useForm(send: (form: FormData) => Promise<string | void>) {
+  const [busy, setBusy] = useState(false)
+  const [trouble, setTrouble] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setTrouble('')
+    try { setTrouble((await send(new FormData(event.currentTarget))) ?? '') } catch (error) { setTrouble(problem(reasonOf(error))) }
+    setBusy(false)
+  }
+  return { busy, trouble, submit }
+}

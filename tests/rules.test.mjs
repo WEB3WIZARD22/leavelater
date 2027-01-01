@@ -34,6 +34,9 @@ const stranger = call('authenticated', 'stranger')
 const line = () => phone('get_line', code)
 const order = async () => (await line()).waiting.filter((w) => w.here).map((w) => w.number)
 const last = async () => { const r = (await line()).record[0]; return r && [r.kind, r.number, r.reason] }
+// The receptionist presses a button while looking at the newest line.
+const next = async () => bisi('next_number', (await line()).inside)
+const absent = async () => bisi('not_here', (await line()).inside)
 // Takes numbers on new phones until the wanted numbers are given. Returns the phones by number.
 async function people(count) {
   const phones = {}
@@ -98,16 +101,27 @@ test('stopped: no new numbers, for phones or at the desk', async () => {
 test('Next calls the lowest number that is at the clinic', async () => {
   const p = await people(5)
   await arrive(p[5]); await arrive(p[2])
-  assert.equal((await bisi('next_number')).inside, 2)
-  const after = await bisi('next_number')
+  assert.equal((await next()).inside, 2)
+  const after = await next()
   assert.equal(after.inside, 5); assert.equal(after.seen, 1)
-  const empty = await bisi('next_number')
+  const empty = await next()
   assert.equal(empty.inside, null); assert.equal(empty.seen, 2)
+})
+
+test('pressing Next or "did not come" twice skips nobody', async () => {
+  const p = await people(5)
+  for (const n of [1, 2, 4, 5]) await arrive(p[n])
+  await next()
+  const [first, second] = [await bisi('next_number', 1), await bisi('next_number', 1)]
+  assert.equal(first.inside, 2); assert.equal(second.inside, 2); assert.equal(second.seen, 1)
+  await bisi('not_here', 2); await next() // 4 is inside now
+  assert.equal((await bisi('not_here', 2)).inside, 4)
+  assert.equal((await line()).record.length, 1)
 })
 
 test('a new number is never behind the line in the room', async () => {
   const p = await people(5)
-  await arrive(p[7]); await bisi('next_number')
+  await arrive(p[7]); await next()
   assert.equal((await bisi('desk_number')).number, 9)
 })
 
@@ -121,7 +135,7 @@ test('the gate code must be right', async () => {
 test('late: in after the next 3 people, with a record', async () => {
   const p = await people(8) // 1 2 4 5 7 8 10 11
   for (const n of [2, 4, 5, 7, 8]) await arrive(p[n])
-  await bisi('next_number') // 2 goes in
+  await next() // 2 goes in
   await arrive(p[1])
   assert.deepEqual(await order(), [4, 5, 7, 1, 8])
   assert.deepEqual(await last(), ['back', 1, 'late'])
@@ -138,20 +152,19 @@ test('on time: no move and no record', async () => {
 test('called but not there: back 3 places, and closed the second time', async () => {
   const p = await people(6)
   for (const n of [1, 2, 4, 5, 7]) await arrive(p[n])
-  await bisi('next_number'); await bisi('not_here')
+  await next(); await absent()
   assert.deepEqual(await order(), [2, 4, 5, 1, 7])
   assert.deepEqual(await last(), ['back', 1, 'missed'])
-  for (let i = 0; i < 4; i++) await bisi('next_number')
+  for (let i = 0; i < 4; i++) await next()
   assert.equal((await line()).inside, 1)
-  await bisi('not_here')
+  await absent()
   assert.deepEqual(await last(), ['closed', 1, 'missed'])
   assert.equal((await phone('my_number', code, p[1])).status, 'closed')
-  await refuses(bisi('not_here'), 'nobody_was_called')
 })
 
 test('not there, and nobody else is waiting: still on the record', async () => {
   const p = await people(1)
-  await arrive(p[1]); await bisi('next_number'); await bisi('not_here')
+  await arrive(p[1]); await next(); await absent()
   assert.deepEqual(await last(), ['missed', 1, 'missed'])
 })
 
@@ -161,7 +174,7 @@ test('urgent care goes to the front, and everybody sees it', async () => {
   await bisi('move_number', 8, 'urgent', 0)
   assert.deepEqual(await order(), [8, 1, 2, 4])
   assert.deepEqual(await last(), ['forward', 8, 'urgent'])
-  assert.equal((await bisi('next_number')).inside, 8)
+  assert.equal((await next()).inside, 8)
   await arrive(p[5]) // an urgent number that was called doesn't make other people late
   assert.deepEqual(await order(), [1, 2, 4, 5])
 })
@@ -169,7 +182,7 @@ test('urgent care goes to the front, and everybody sees it', async () => {
 test('a mistake can be corrected, and everybody sees it', async () => {
   const p = await people(5)
   for (const n of [1, 2, 4, 5]) await arrive(p[n])
-  await bisi('next_number'); await bisi('next_number') // pressed twice: 1 is out, 2 is in
+  await next(); await next() // pressed twice: 1 is out, 2 is in
   await bisi('move_number', 1, 'mistake', 0)
   assert.deepEqual(await last(), ['reopened', 1, 'mistake'])
   assert.deepEqual(await order(), [1, 4, 5])
@@ -187,13 +200,14 @@ test('moving needs one of the two reasons', async () => {
 
 test('a stranger cannot press anything in this clinic', async () => {
   const p = await people(2); await arrive(p[1])
-  await refuses(stranger('next_number'), 'no_clinic_yet')
+  await refuses(stranger('next_number', null), 'no_clinic_yet')
   await stranger('create_clinic', 'Other clinic', 'Africa/Lagos')
-  await refuses(stranger('next_number'), 'no_line_today')
+  await refuses(stranger('next_number', null), 'no_line_today')
   await stranger('open_line', 10, 5)
-  assert.equal((await stranger('next_number')).clinic, 'Other clinic')
+  assert.equal((await stranger('next_number', null)).clinic, 'Other clinic')
   assert.equal((await line()).inside, null)
-  for (const name of ['next_number', 'not_here', 'desk_number', 'my_clinic', 'open_kept_numbers'])
+  for (const name of ['next_number', 'not_here']) await refuses(phone(name, null), 'permission denied')
+  for (const name of ['desk_number', 'my_clinic', 'open_kept_numbers'])
     await refuses(phone(name), 'permission denied')
 })
 
@@ -266,8 +280,8 @@ test('a whole busy day keeps the order honest', async () => {
   for (let i = 0; i < 260; i++) {
     const what = dice(10)
     if (what < 4) await arrive(p[numbers[dice(numbers.length)]])
-    else if (what < 8) { const first = (await order())[0] ?? null; assert.equal((await bisi('next_number')).inside, first) }
-    else if (what === 8 && (await line()).inside) await bisi('not_here')
+    else if (what < 8) { const first = (await order())[0] ?? null; assert.equal((await next()).inside, first) }
+    else if (what === 8 && (await line()).inside) await absent()
     else if ((await line()).waiting.length) {
       const w = (await line()).waiting; const n = w[dice(w.length)].number
       await bisi('move_number', n, 'urgent', 0); assert.equal((await order())[0], n)

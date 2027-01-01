@@ -52,7 +52,7 @@ check(again.body.number === answers[0].body.number, 'the same phone gets the sam
 
 const shown = await call('get_line', { clinic_code: code })
 check(shown.body.waiting.length === 100, 'the public page shows 100 people')
-const stranger = await call('next_number', {})
+const stranger = await call('next_number', { after: null })
 check(stranger.status === 401 || stranger.status === 403, `a stranger can't press Next (${stranger.status})`)
 for (const table of ['clinics', 'lines', 'tickets', 'records']) {
   const read = await fetch(`${url}/rest/${table}?limit=1`, { headers })
