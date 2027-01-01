@@ -3,10 +3,8 @@
 **An honest waiting line for clinics.** You take a number at home, you leave when your turn is near, and nobody can jump
 the line in secret.
 
-- **Try it:** [the demo](https://preview-jkrf--leavelater.amplify.app/demo) shows a whole morning in about a minute. You need no account.
-- **Use it:** [open a line for your clinic](https://preview-jkrf--leavelater.amplify.app/staff). It is free.
-
-This is the test address. The final one comes soon.
+- **Try it:** [the demo](https://leavelater.amplify.app/demo) shows a whole morning in about a minute. You need no account.
+- **Use it:** [open a line for your clinic](https://leavelater.amplify.app/staff). It is free.
 
 ## The problem
 
