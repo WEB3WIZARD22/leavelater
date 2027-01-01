@@ -1,5 +1,6 @@
 // A pretend clinic on this computer, with the real rules, to try the pages without internet.
 // Run: node tests/pretend-clinic.mjs   It answers on port 5191, like the real database does online.
+// With ZONE=Asia/Tokyo in front, the clinic is in another time zone. So it can be morning there at any time.
 import { createServer } from 'node:http'
 import { readFileSync, readdirSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -27,7 +28,7 @@ const run = (name, args, who) => (turn = turn.catch(() => {}).then(async () => {
   } finally { await db.exec('reset role') }
 }))
 
-const clinic = await run('create_clinic', { name: 'Hope Clinic (test)', timezone: 'Africa/Lagos' }, 'bisi')
+const clinic = await run('create_clinic', { name: 'Hope Clinic (test)', timezone: process.env.ZONE ?? 'Africa/Lagos' }, 'bisi')
 await db.exec(`update clinics set code = 'hope', gate_code = 'abc123'`)
 await run('open_line', { size: 60, minutes: 8 }, 'bisi')
 
