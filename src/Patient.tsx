@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { renderSVG } from 'uqr'
 
 import {
   about, before, beThereAt, clock, dayName, goesOn, hereBefore, howLong, leaveAt, people, problem, sentence, statusNow, turnAt, type Line,
   type NextDay, type Ticket, waitFor,
 } from './line'
+import { ticketLink } from './code'
 import { Logo } from './Logo'
 import { areOn, canAsk, news, send, turnOn } from './messages'
 import { recall, remember } from './phone'
+import { Box } from './Sheet'
 import { Strip, rowsOf } from './Strip'
 import { reasonOf, useLine } from './useLine'
+
+const Scan = lazy(() => import('./Scan'))
 
 /** The page behind the clinic's link. With "#gate-…" in the address, the person has just scanned the poster. */
 export function Patient({ code }: { code: string }) {
@@ -74,6 +79,7 @@ export function Patient({ code }: { code: string }) {
 
   return (
     <PatientView line={line} ticket={ticket} busy={busy} trouble={trouble} gate={gate} messages={<Messages />}
+      arrive={<Arrive code={code} onGate={(found) => { scanned.current = false; setGate(found) }} />}
       oldSince={offline ? at : 0} onTake={() => void act('take_number')} onGiveBack={() => void act('give_back')} />
   )
 }
@@ -90,11 +96,12 @@ type View = {
   onTheWay?: { title: string; text: string; arrived: boolean } // the demo knows that the visitor has left home
   tripName?: string // the demo must not change the trip to a real clinic
   messages?: ReactNode // the button for messages
+  arrive?: ReactNode // the button to scan the poster at the gate
   children?: ReactNode // extra buttons, used by the demo
 }
 
 /** What the patient sees. First what to do, then the number, then the line. The demo uses the same screen. */
-export function PatientView({ line, ticket, busy = false, trouble, gate = '', oldSince = 0, onTake, onGiveBack, onTheWay, messages, children, tripName = 'trip' }: View) {
+export function PatientView({ line, ticket, busy = false, trouble, gate = '', oldSince = 0, onTake, onGiveBack, onTheWay, messages, arrive, children, tripName = 'trip' }: View) {
   const [trip, setTrip] = useState(() => Number(recall(tripName)) || 0)
   const status = line.day && ticket ? statusNow(line, ticket) : null
   const now = Date.parse(line.now)
@@ -122,6 +129,7 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
             {trouble && <p className="trouble" role="alert">{trouble}</p>}
             {children}
             {question}
+            {status === 'home' && arrive}
             {(status === 'here' || (look === 'home' && trip > 0)) && messages}
           </MyNumber>}
           {!ticket && trouble && <p className="trouble" role="alert">{trouble}</p>}
@@ -203,7 +211,7 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
         ? ['Come to the clinic now', ahead === 0 ? 'You are next.' : `${turn}. ${people(ahead)} before you.`]
         : [<>Be at the clinic <span className="together">by {about(be, line.timezone)}</span></>, `${turn}. ${ahead === 0 ? 'You are the first.' : `${people(ahead)} before you.`}`]
       : leave <= now
-        ? ['Leave home now', `${ahead === 0 ? 'You are next' : `${turn}, with ${people(ahead)} before you`}. Scan the code at the gate when you arrive.`]
+        ? ['Leave home now', `${ahead === 0 ? 'You are next' : `${turn}, with ${people(ahead)} before you`}.`]
         : [<>Leave home at <span className="together">about {about(leave, line.timezone)}</span></>,
           `Be at the clinic by ${about(be, line.timezone)}. ${turn}. This can change, so check again later.`],
     here: [here === 0 ? 'You are next' : `${people(here)} here before you`,
@@ -226,7 +234,7 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
       <div className="ticket">
         <span>Your number</span>
         <strong>{ticket.number}</strong>
-        {ticket.check && (waiting || status === 'inside') && <Proof check={ticket.check} />}
+        {ticket.check && (waiting || status === 'inside') && <Proof check={ticket.check} link={ticketLink(location.origin, line.code, ticket.number, ticket.check)} />}
         <span>{line.inside === null || status === 'inside' ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(new Date(`${line.day}T12:00`)) : `Number ${line.inside} is inside now`}</span>
       </div>
     </div>
@@ -234,9 +242,40 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
 }
 
 /** Anybody can say "number 14 is mine". Only the real owner knows this code. */
-const Proof = ({ check }: { check: number }) => (
-  <span className="proof">Secret code <b>{check}</b><small>Say it when you are called. It proves that the number is yours.</small></span>
-)
+function Proof({ check, link }: { check: number; link?: string }) {
+  const [big, setBig] = useState(false)
+  if (!link) return <span className="proof">Secret code <b>{check}</b><small>Show it at the clinic. It proves that the number is yours.</small></span>
+  return (
+    <div className={big ? 'proof with-qr big-qr' : 'proof with-qr'}>
+      <button type="button" aria-pressed={big} aria-label="Your code for the clinic. Press to make it bigger or smaller." onClick={() => setBig(!big)} dangerouslySetInnerHTML={{ __html: renderSVG(link, { border: 2 }) }} />
+      <p>Secret code <b>{check}</b><small>The clinic scans this, or you say it. It proves that the number is yours.</small></p>
+    </div>
+  )
+}
+
+/** For somebody who stands at the gate with this page open. */
+function Arrive({ code, onGate }: { code: string; onGate: (gate: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [wrong, setWrong] = useState(false)
+  function read(text: string) {
+    const [, clinic, gate] = /\/c\/([0-9a-z]+)#gate-([0-9a-f]+)/i.exec(text) ?? []
+    if (clinic?.toLowerCase() !== code) return setWrong(true)
+    setOpen(false)
+    onGate(gate)
+  }
+  return <>
+    <button className="second" onClick={() => { setWrong(false); setOpen(true) }}>I’m at the clinic</button>
+    {open && (
+      <Box onClose={() => setOpen(false)}>
+        <h2>Scan the poster at the gate</h2>
+        {wrong ? <><p className="warn" role="alert">This is not the gate poster of this clinic.</p><button onClick={() => setWrong(false)}>Scan again</button></>
+          : <Suspense fallback={<p>Opening the camera…</p>}><Scan onRead={read} /></Suspense>}
+        <p>No poster? Show your code at the desk. They can scan it.</p>
+        <button className="plain" onClick={() => setOpen(false)}>Cancel</button>
+      </Box>
+    )}
+  </>
+}
 
 /** The clinic could not see this person, and gave another day. */
 function Later({ later, busy, trouble, onGiveBack }: { later: NextDay; busy: boolean; trouble: string; onGiveBack: () => void }) {

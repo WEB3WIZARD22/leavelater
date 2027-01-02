@@ -21,8 +21,8 @@ in [PRD.md](PRD.md).
 3. The phone says when to be at the clinic and when to leave home. It looks at the people before you, the speed of the
    line today and your trip.
 4. At the gate, you scan a code. Only people who are really there are called.
-5. When you are called, you say the secret code on your phone. Only the desk sees the same code, so nobody can say that
-   your number is theirs.
+5. Every ticket has a secret code. The desk scans it from your phone, or you say it. Only the desk sees the same code, so
+   nobody can say that your number is theirs.
 6. If the staff move somebody, everybody in the line sees it at once, with the reason.
 
 Every third number is kept for people who come without a smartphone.

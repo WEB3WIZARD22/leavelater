@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { call } from './call'
 import { clock, dayName, goesOn, moveOf, people, problem, type Line } from './line'
@@ -6,10 +6,12 @@ import { Message, TheRecord } from './Patient'
 import { Poster } from './Poster'
 import { ask, enter, forgot, leave, links, newPassword, signedIn, type Clinic } from './clinic'
 import { Logo } from './Logo'
-import { readable } from './code'
-import { Sheet, Trouble, useForm } from './Sheet'
+import { judge, readable, type Verdict } from './code'
+import { Box, Sheet, Trouble, useForm } from './Sheet'
 import { Strip, type Row } from './Strip'
 import { backend, reasonOf } from './useLine'
+
+const Scan = lazy(() => import('./Scan'))
 
 type Where = 'checking' | 'offline' | 'out' | 'no-clinic' | 'in'
 
@@ -186,6 +188,7 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
   const [paper, setPaper] = useState<{ number: number; check: number } | null>(null)
   const [late, setLate] = useState(false)
   const [told, setTold] = useState('')
+  const [scanning, setScanning] = useState<'camera' | 'checking' | Verdict | null>(null)
   const [checks, setChecks] = useState<Record<string, number>>({})
   const pressing = useRef(false)
   useEffect(() => { document.title = `Desk · ${clinic.name}` })
@@ -231,6 +234,27 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
     }
   }
 
+  async function verify(text: string) {
+    setScanning('checking')
+    try {
+      // The newest line and codes: this person may have taken the number a moment ago.
+      const [now, codes] = await Promise.all([call<Line>(backend, 'get_line', { clinic_code: clinic.code }), ask<Record<string, number>>('desk_checks')])
+      const verdict = judge(text, clinic.code, now, codes)
+      setChecks(codes)
+      setLine(verdict.arrived ? await ask<Line>('desk_arrival', { number: verdict.arrived }) : now)
+      setScanning(verdict)
+    } catch (error) { setScanning({ good: false, title: 'We could not check it', text: problem(reasonOf(error)) }) }
+  }
+
+  // A patient's code that was scanned with the camera of the phone opens this page with the ticket in the address.
+  const open = Boolean(line?.day && !line.planned)
+  useEffect(() => {
+    if (!open || !location.hash.startsWith('#n-')) return
+    const ticket = location.hash
+    history.replaceState(null, '', location.pathname)
+    void verify(ticket)
+  }, [open])
+
   if (!line) return offline ? <Message title="No internet"><button onClick={() => void look()}>Try again</button></Message> : <Message title="Opening the line…" />
   if (!line.day || line.planned) return <OpenLine first={line.planned ? line.waiting.length : 0} clinic={clinic} onLeave={onLeave} busy={busy} trouble={trouble} onOpen={(body) => void press('open_line', body)} />
 
@@ -268,7 +292,9 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
       <main className="wide columns">
         <div className="side">
           <div className="give">
-            <button disabled={busy || line.stopped} data-off={line.stopped ? '' : undefined} onClick={async () => {
+            <button onClick={() => setScanning('camera')}>Scan a patient’s code</button>
+            <p className="small">It shows if the number is really theirs.</p>
+            <button className="second" disabled={busy || line.stopped} data-off={line.stopped ? '' : undefined} onClick={async () => {
               const answer = await press('desk_number')
               if (answer && 'number' in answer) setPaper(answer)
             }}>Give a number at the desk</button>
@@ -336,6 +362,20 @@ function Desk({ clinic, onLeave }: { clinic: Clinic; onLeave: () => void }) {
       {moving !== null && (
         <Move number={moving} busy={busy} trouble={trouble} onClose={() => { setTrouble(''); setMoving(null) }}
           onMove={async (body) => { if (await press('move_number', body)) setMoving(null) }} />
+      )}
+      {scanning && (
+        <Box onClose={() => setScanning(null)}>
+          {scanning === 'camera' ? <>
+            <h2>Scan the code on the patient’s phone</h2>
+            <Suspense fallback={<p>Opening the camera…</p>}><Scan onRead={(text) => void verify(text)} /></Suspense>
+            <p className="small">No camera? Ask for the secret code. It must be the same as in your list.</p>
+            <button className="plain" onClick={() => setScanning(null)}>Cancel</button>
+          </> : scanning === 'checking' ? <h2>One moment…</h2> : <>
+            <div className={scanning.good ? 'verdict good' : 'verdict bad'} role="alert"><b aria-hidden="true">{scanning.good ? '✓' : '✕'}</b><h2>{scanning.title}</h2><p>{scanning.text}</p></div>
+            <button autoFocus onClick={() => setScanning(null)}>Done</button>
+            <button className="plain" onClick={() => setScanning('camera')}>Scan the next person</button>
+          </>}
+        </Box>
       )}
       {late && (
         <Late line={line} busy={busy} trouble={trouble} onClose={() => { setTrouble(''); setLate(false) }}
@@ -472,10 +512,4 @@ function Careful({ children, ask: question, yes, busy, onYes }: { children: Reac
   const [sure, setSure] = useState(false)
   if (!sure) return <button className="plain" onClick={() => setSure(true)}>{children}</button>
   return <div className="sure"><p>{question}</p><button disabled={busy} onClick={onYes}>{yes}</button><button className="plain" onClick={() => setSure(false)}>No</button></div>
-}
-
-function Box({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null)
-  useEffect(() => { box.current?.showModal() }, [])
-  return <dialog ref={box} onClose={onClose}>{children}</dialog>
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Logo } from './Logo'
 import { problem } from './line'
@@ -13,6 +13,12 @@ export function Sheet({ title, above, stub = ['First in line', '1'], children }:
       <main className="sheet"><div className="stub" aria-hidden="true"><span>{stub[0]}</span><b>{stub[1]}</b></div>{above && <p className="clinic">{above}</p>}<h1>{title}</h1>{children}</main>
     </div>
   )
+}
+
+export function Box({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null)
+  useEffect(() => { box.current?.showModal() }, [])
+  return <dialog ref={box} onClose={onClose}>{children}</dialog>
 }
 
 export const Trouble = ({ text }: { text: string }) => (text ? <p className="trouble" role="alert">{text}</p> : null)

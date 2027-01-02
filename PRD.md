@@ -98,7 +98,7 @@ On the pages we read, we found none of the first three points below:
 7. **You can give your number back** if you don't need it.
 8. **When all numbers are gone, the list is closed.** The page says so, and nobody travels for nothing.
 9. **Every number has a secret code of 4 digits.** Only the phone that took the number and the desk see it. It proves whose
-   number it is.
+   number it is. The desk can scan it from the phone.
 10. **A break:** the clinic says when the line goes on, and every phone counts from then.
 11. **Another day:** if the clinic can't see everybody, all people who wait move together. They keep their order and their
     secret code, and they go first on the new day. Everybody sees it in the record.

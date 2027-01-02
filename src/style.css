@@ -49,6 +49,13 @@ a.logo { min-height: 2.75rem; }
 
 .ticket .proof { width: 100%; margin-top: .75rem; padding-top: .75rem; border-top: 2px dashed #16231f55; text-align: center; }
 .proof b { margin-left: .25rem; font-size: 1.75rem; line-height: 1.2; font-weight: 800; letter-spacing: .06em; font-variant-numeric: tabular-nums; vertical-align: -.06em; }
+.with-qr { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .875rem; align-items: center; }
+.ticket .with-qr { text-align: left; }
+.with-qr button, .top .with-qr button { min-height: 0; padding: 0; background: none; }
+.with-qr svg { display: block; width: 100%; height: auto; }
+.with-qr p b { display: block; margin: 0; font-size: 2.25rem; line-height: 1.1; }
+.ticket .with-qr small { margin-inline: 0; text-wrap: pretty; }
+.big-qr { grid-template-columns: minmax(0, 1fr); }
 .proof small { display: block; max-width: 19rem; margin: .125rem auto 0; font-size: 1rem; font-weight: 400; line-height: 1.35; text-wrap: balance; }
 
 /* The line: one strip of the same paper */
@@ -143,8 +150,8 @@ select { min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); 
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
   .top { position: relative; }
   .top > .logo { position: absolute; top: 2rem; left: 2.5rem; margin: 0; }
-  .split .top { padding-block: 4rem; }
-  .split .face { position: sticky; top: 4rem; align-content: center; min-height: calc(100vh - 12rem); }
+  .split .top { padding-block: 6.5rem 4rem; }
+  .split .face { position: sticky; top: 6.5rem; align-content: center; min-height: calc(100vh - 14.5rem); }
   .split h1, .alone h1 { font-size: 3.25rem; }
   .split main.band { padding-block: 4rem; }
   .alone .top { display: grid; align-items: center; }
@@ -214,6 +221,13 @@ dialog { width: min(27rem, calc(100vw - 2rem)); padding: 1.5rem; border: 0; bord
 dialog[open] { display: grid; gap: 1.5rem; }
 dialog::backdrop { background: #16231fb3; }
 dialog .ticket { background: #ffc93c; }
+.camera { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: .375rem; background: #16231f; }
+.camera video { width: 100%; height: 100%; object-fit: cover; }
+.camera::after { content: ''; position: absolute; inset: 16%; border: 4px solid #ffc93c; border-radius: .75rem; }
+.verdict { display: grid; gap: .5rem; justify-items: center; padding: 1.5rem 1rem; border-radius: .375rem; color: #fff; text-align: center; }
+.verdict b { font-size: 4.5rem; line-height: 1; }
+.verdict.good { background: #0b5d52; }
+.verdict.bad { background: #b23a0e; }
 .top dialog button:not(.plain) { background: #16231f; color: #fff; }
 @media (min-width: 60rem) {
   .desk { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: end; gap: 4rem; padding-block: 2.5rem; }
@@ -222,7 +236,7 @@ dialog .ticket { background: #ffc93c; }
   .hero .logo svg { width: 2.5rem; height: 2.5rem; }
   .desk, .columns { padding-inline: max(1.25rem, calc((100% - 60rem) / 2)); }
   .columns { grid-template-columns: 30rem minmax(0, 1fr); gap: 5rem; }
-  .give { grid-template-columns: auto 1fr; align-items: center; gap: 1rem; }
+  .give { grid-template-columns: auto 1fr; align-items: center; gap: .75rem 1rem; }
 }
 
 /* The gate poster: a big ticket */
