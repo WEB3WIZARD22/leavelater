@@ -10,6 +10,11 @@ export function recall(name: string): string | null {
   try { return localStorage.getItem(`leavelater.${name}`) ?? memory.get(name) ?? null } catch { return memory.get(name) ?? null }
 }
 
+export function forget(name: string) {
+  memory.delete(name)
+  try { localStorage.removeItem(`leavelater.${name}`) } catch { /* it was never saved */ }
+}
+
 /** The clinics that were opened on this phone, the newest first. */
 export function visited(): { code: string; name: string }[] {
   const found: { code: string; name: string; at: number }[] = []

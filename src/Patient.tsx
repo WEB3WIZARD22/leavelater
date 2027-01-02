@@ -7,6 +7,7 @@ import {
 } from './line'
 import { ticketLink } from './code'
 import { Logo } from './Logo'
+import { forgetNote, Note, NoteNow } from './Note'
 import { areOn, canAsk, news, send, turnOn } from './messages'
 import { recall, remember } from './phone'
 import { Box } from './Sheet'
@@ -34,6 +35,10 @@ export function Patient({ code }: { code: string }) {
   }
 
   const status = line?.day && ticket ? statusNow(line, ticket) : null
+
+  // Without a number there is no visit, so the note for the doctor goes too. A phone can have more than one owner.
+  const over = Boolean(line) && !later && (!status || status === 'returned')
+  useEffect(() => { if (over) forgetNote(code) }, [over, code])
 
   // One message for each new thing to do: leave home, you are next, it's your turn.
   const told = useRef<string | null>(null)
@@ -79,6 +84,7 @@ export function Patient({ code }: { code: string }) {
 
   return (
     <PatientView line={line} ticket={ticket} busy={busy} trouble={trouble} gate={gate} messages={<Messages />}
+      note={status === 'inside' ? <NoteNow code={code} /> : <Note code={code} />}
       arrive={<Arrive code={code} onGate={(found) => { scanned.current = false; setGate(found) }} />}
       oldSince={offline ? at : 0} onTake={() => void act('take_number')} onGiveBack={() => void act('give_back')} />
   )
@@ -97,11 +103,12 @@ type View = {
   tripName?: string // the demo must not change the trip to a real clinic
   messages?: ReactNode // the button for messages
   arrive?: ReactNode // the button to scan the poster at the gate
+  note?: ReactNode // the note for the doctor
   children?: ReactNode // extra buttons, used by the demo
 }
 
 /** What the patient sees. First what to do, then the number, then the line. The demo uses the same screen. */
-export function PatientView({ line, ticket, busy = false, trouble, gate = '', oldSince = 0, onTake, onGiveBack, onTheWay, messages, arrive, children, tripName = 'trip' }: View) {
+export function PatientView({ line, ticket, busy = false, trouble, gate = '', oldSince = 0, onTake, onGiveBack, onTheWay, messages, arrive, note, children, tripName = 'trip' }: View) {
   const [trip, setTrip] = useState(() => Number(recall(tripName)) || 0)
   const status = line.day && ticket ? statusNow(line, ticket) : null
   const now = Date.parse(line.now)
@@ -130,6 +137,7 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
             {children}
             {question}
             {status === 'home' && arrive}
+            {status === 'inside' && note}
             {(status === 'here' || (look === 'home' && trip > 0)) && messages}
           </MyNumber>}
           {!ticket && trouble && <p className="trouble" role="alert">{trouble}</p>}
@@ -139,6 +147,7 @@ export function PatientView({ line, ticket, busy = false, trouble, gate = '', ol
       {line.day && (
         <main className="band">
           {alone ? <details><summary>See the line and its changes</summary><div className="opened">{theLine}</div></details> : theLine}
+          {waiting && note}
           <footer className="quiet">
             {onGiveBack && waiting && <GiveBack busy={busy} onGiveBack={onGiveBack} />}
             <p>LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</p>
@@ -302,7 +311,7 @@ function Later({ code, later, busy, trouble, onGiveBack }: { code: string; later
           </div>
         </div>
       </header>
-      <main className="band"><footer className="quiet">
+      <main className="band"><Note code={code} /><footer className="quiet">
         <GiveBack busy={busy} onGiveBack={onGiveBack} later />
         <p>LeaveLater is not for emergencies. In an emergency, go straight to the emergency ward.</p>
       </footer></main>

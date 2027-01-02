@@ -37,6 +37,7 @@ clinic's account:
 
 - A change of order without a reason is refused.
 - The database writes the public record itself. Nobody writes it by hand.
+- A patient can write a note for the doctor. It stays on the phone and is never sent: no illness is ever saved online.
 - A line of the record can't be changed or deleted. Whole days are deleted after 30 days, for privacy.
 
 The tests in [tests/rules.test.mjs](tests/rules.test.mjs) and [tests/days.test.mjs](tests/days.test.mjs) try to break each of these rules. The rules are in
