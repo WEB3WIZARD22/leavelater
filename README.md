@@ -37,8 +37,9 @@ clinic's account:
 
 - A change of order without a reason is refused.
 - The database writes the public record itself. Nobody writes it by hand.
-- A patient can write a note for the doctor. It stays on the phone and is never sent: no illness is ever saved online.
 - A line of the record can't be changed or deleted. Whole days are deleted after 30 days, for privacy.
+
+A patient can also write a note for the doctor. It stays on the phone and is never sent, so no illness is ever saved online.
 
 The tests in [tests/rules.test.mjs](tests/rules.test.mjs) and [tests/days.test.mjs](tests/days.test.mjs) try to break each of these rules. The rules are in
 [migrations/](migrations).
@@ -100,7 +101,7 @@ preview database.
 | `migrations/`   | The rules of the line, in the database                                               |
 | `src/`          | The website: React and TypeScript                                                    |
 | `tests/`        | The tests. They run the real rules on a small Postgres inside Node                   |
-| `docs/`         | Proof that the Amplify skill of the AWS Agent Toolkit was installed                  |
+| `docs/`         | Proof that the Amplify skill of the AWS Agent Toolkit was installed, and its use     |
 | `amplify.jsonc` | The settings for AWS Amplify                                                         |
 
 The free database answers only a few phones at the same moment. The others get "busy", wait a short random time and ask
