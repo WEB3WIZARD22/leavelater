@@ -6,6 +6,7 @@
 the line in secret.
 
 - **Try it:** [the demo](https://leavelater.amplify.app/demo) shows a whole morning in about a minute. You need no account.
+- **Watch it:** [the video](https://youtu.be/ZxUSiwqpdHk), 2 and a half minutes.
 - **Use it:** [open a line for your clinic](https://leavelater.amplify.app/staff). It is free.
 
 ## The problem
