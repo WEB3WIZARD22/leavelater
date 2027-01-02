@@ -1,6 +1,6 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js'
 
-import { CallError } from './call'
+import { CallError, shortlyAway } from './call'
 import { backend } from './useLine'
 
 let client: ReturnType<typeof createClient> | undefined
@@ -10,11 +10,12 @@ export type Clinic = { name: string; code: string; gateCode: string; timezone: s
 
 /** A button of the staff. "Busy" means that nothing happened yet, so it is safe to ask again. */
 export async function ask<T>(name: string, body: Record<string, unknown> = {}): Promise<T> {
-  const giveUp = Date.now() + 20_000
+  const began = Date.now()
   for (;;) {
     const { data, error, status } = await sdk().rpc(name, body)
     if (!error) return data as T
-    if (status === 429 && Date.now() < giveUp) {
+    const patience = status === 429 ? 20_000 : shortlyAway(status, name) ? 12_000 : 0
+    if (Date.now() < began + patience) {
       await new Promise((done) => setTimeout(done, 500 + Math.random() * 1500))
       continue
     }
