@@ -41,7 +41,7 @@ export function Home() {
             <a className="button" href="/number">I’m a patient<span>Choose your clinic. No account.</span></a>
             <a className="button second" href="/staff">I work at a clinic<span>Open a line. Free account.</span></a>
           </div>
-          <a className="text-link" href="/demo">New here? See a one-minute example</a>
+          <a className="text-link" href="/demo">New here? Watch a one-minute demo</a>
         </div>
         <div className="ticket" aria-hidden="true"><span>Your number</span><strong>14</strong><span>Leave home at about 9:10 am</span></div>
       </header>
