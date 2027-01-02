@@ -87,6 +87,8 @@ createServer(async (request, answer) => {
   for await (const piece of request) text += piece
   const path = request.url.split('?')[0]
   try {
+    // Jump to the next day: start with ZONE=America/Los_Angeles in the morning, where it is still yesterday.
+    if (path === '/tomorrow') { await db.exec(`update clinics set timezone = 'Africa/Lagos'`); return answer.writeHead(200, headers).end('{}') }
     if (path.startsWith('/auth/')) {
       const token = /session=([^;]+)/.exec(request.headers.cookie ?? '')?.[1]
       const [status, body, cookie] = await signIn(path, JSON.parse(text || '{}'), token)

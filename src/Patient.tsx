@@ -70,7 +70,7 @@ export function Patient({ code }: { code: string }) {
   }
 
   if (later) {
-    return <Later later={later} busy={busy} trouble={trouble} onGiveBack={async () => {
+    return <Later code={code} later={later} busy={busy} trouble={trouble} onGiveBack={async () => {
       setBusy(true)
       setTrouble('')
       try { await giveBackLater() } catch (error) { setTrouble(problem(reasonOf(error))) } finally { setBusy(false) }
@@ -242,9 +242,8 @@ function MyNumber({ line, ticket, status, trip, leave, onTheWay, children }: {
 }
 
 /** Anybody can say "number 14 is mine". Only the real owner knows this code. */
-function Proof({ check, link }: { check: number; link?: string }) {
+function Proof({ check, link }: { check: number; link: string }) {
   const [big, setBig] = useState(false)
-  if (!link) return <span className="proof">Secret code <b>{check}</b><small>Show it at the clinic. It proves that the number is yours.</small></span>
   return (
     <div className={big ? 'proof with-qr big-qr' : 'proof with-qr'}>
       <button type="button" aria-pressed={big} aria-label="Your code for the clinic. Press to make it bigger or smaller." onClick={() => setBig(!big)} dangerouslySetInnerHTML={{ __html: renderSVG(link, { border: 2 }) }} />
@@ -278,7 +277,7 @@ function Arrive({ code, onGate }: { code: string; onGate: (gate: string) => void
 }
 
 /** The clinic could not see this person, and gave another day. */
-function Later({ later, busy, trouble, onGiveBack }: { later: NextDay; busy: boolean; trouble: string; onGiveBack: () => void }) {
+function Later({ code, later, busy, trouble, onGiveBack }: { code: string; later: NextDay; busy: boolean; trouble: string; onGiveBack: () => void }) {
   const turn = Date.parse(later.startsAt) + (later.number - 1) * later.minutes * 60_000
   useEffect(() => { document.title = `New day: ${dayName(later.day)} · LeaveLater` })
   return (
@@ -296,7 +295,7 @@ function Later({ later, busy, trouble, onGiveBack }: { later: NextDay; busy: boo
             <div className="ticket">
               <span>Your new number</span>
               <strong>{later.number}</strong>
-              <Proof check={later.check} />
+              <Proof check={later.check} link={ticketLink(location.origin, code, later.number, later.check, later.day)} />
               <span>It was number {later.was}</span>
             </div>
             <p>Open this page again on that morning. It tells you when to leave home.</p>

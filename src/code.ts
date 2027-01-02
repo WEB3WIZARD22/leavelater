@@ -1,11 +1,12 @@
-import type { Line } from './line'
+import { dayName, type Line } from './line.ts'
 
-/** The link inside the code on a patient's ticket. The desk scans it, in the page or with the camera of a phone. */
-export const ticketLink = (origin: string, clinic: string, number: number, check: number) => `${origin}/staff#n-${clinic}-${number}-${check}`
+/** The link inside the code on a patient's ticket. The desk scans it, in the page or with the camera of a phone. "day": only for a number of a later day. */
+export const ticketLink = (origin: string, clinic: string, number: number, check: number, day?: string) =>
+  `${origin}/staff#n-${clinic}-${number}-${check}${day ? `-${day}` : ''}`
 
-export function readTicket(text: string): { clinic: string; number: number; check: number } | null {
-  const [, clinic, number, check] = /#n-([0-9a-z]+)-(\d{1,3})-(\d{4})$/i.exec(text.trim()) ?? []
-  return clinic ? { clinic: clinic.toLowerCase(), number: Number(number), check: Number(check) } : null
+export function readTicket(text: string): { clinic: string; number: number; check: number; day?: string } | null {
+  const [, clinic, number, check, day] = /#n-([0-9a-z]+)-(\d{1,3})-(\d{4})(?:-(\d{4}-\d\d-\d\d))?$/i.exec(text.trim()) ?? []
+  return clinic ? { clinic: clinic.toLowerCase(), number: Number(number), check: Number(check), ...(day && { day }) } : null
 }
 
 export type Verdict = { good: boolean; title: string; text: string; arrived?: number } // arrived: tell the line that this number is here
@@ -16,6 +17,7 @@ export function judge(text: string, clinic: string, line: Line, checks: Record<s
   const no = (title: string, why: string): Verdict => ({ good: false, title, text: why })
   if (!ticket) return no('This is not a ticket', 'Please scan the code on the patient’s phone, below their number.')
   if (ticket.clinic !== clinic) return no('This is for another clinic', 'The number on this phone is not from your line.')
+  if (ticket.day && line.day && ticket.day > line.day) return no(`This is for ${dayName(ticket.day)}`, `They are number ${ticket.number} on that day, not today.`)
   const right = (number: number) => checks[number] === ticket.check
   if (line.inside === ticket.number && right(ticket.number)) return { good: true, title: `Number ${ticket.number} is right`, text: 'It’s their turn. They can go in.' }
   // After a move to another day, an old page can still show the number of that day.

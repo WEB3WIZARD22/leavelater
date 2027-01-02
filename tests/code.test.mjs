@@ -38,3 +38,13 @@ test('the desk scans a ticket: only the right secret code is good', () => {
   assert.match(scan(2, 2222, 'mercy').title, /another clinic/)
   for (const text of ['', 'https://example.com', 'https://x.test/c/hope#gate-abc', '#n-hope-2-22222']) assert.equal(judge(text, 'hope', line, checks).title, 'This is not a ticket')
 })
+
+test('a ticket for a later day is good on that day, and not before', () => {
+  const ticket = ticketLink('https://x.test', 'hope', 1, 2146, '2027-01-03')
+  const on = (day, waiting) => judge(ticket, 'hope', { day, inside: null, waiting }, { 1: waiting[0]?.was ? 2146 : 9999 })
+  const early = on('2027-01-02', [{ number: 1, here: false }])
+  assert.deepEqual([early.good, early.arrived], [false, undefined])
+  assert.match(early.title, /for Sunday 3 January/)
+  const then = on('2027-01-03', [{ number: 1, here: false, was: 1 }])
+  assert.deepEqual([then.good, then.arrived], [true, 1])
+})
